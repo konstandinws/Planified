@@ -43,16 +43,30 @@ export const routineDragItem = (r: Routine): DragItem => ({
   routineId: r.id,
 });
 
-/** Places a session of the routine on `date`, at its fixed time or the next free slot. */
-export function placeRoutine(r: Routine, ctx: { date: DateKey; today: DateKey; nowMinutes: number }) {
-  const { events, addEvent, removeEvent } = usePlanner.getState();
-  const start =
+/** Next slot for a session: the routine's fixed time, else the next free slot. */
+function sessionStart(r: Routine, ctx: { date: DateKey; today: DateKey; nowMinutes: number }) {
+  return (
     r.time ??
     findFreeSlot(
-      events.filter((e) => e.date === ctx.date),
+      usePlanner.getState().events.filter((e) => e.date === ctx.date),
       r.duration,
       ctx.date === ctx.today ? ctx.nowMinutes : 8 * 60,
-    );
+    )
+  );
+}
+
+/** Opens the event editor pre-filled with a session of the routine, to pick its day and time. */
+export function planRoutine(r: Routine, ctx: { date: DateKey; today: DateKey; nowMinutes: number }) {
+  const start = sessionStart(r, ctx);
+  const { duration, ...item } = routineDragItem(r);
+  useUI.getState().setRoutinePopover(null);
+  useUI.getState().openDraft({ ...item, date: ctx.date, start, end: Math.min(MINUTES_IN_DAY, start + duration) });
+}
+
+/** Places a session of the routine on `date`, at its fixed time or the next free slot. */
+export function placeRoutine(r: Routine, ctx: { date: DateKey; today: DateKey; nowMinutes: number }) {
+  const { addEvent, removeEvent } = usePlanner.getState();
+  const start = sessionStart(r, ctx);
   const { duration, ...item } = routineDragItem(r);
   const ev = addEvent({ ...item, date: ctx.date, start, end: Math.min(MINUTES_IN_DAY, start + duration) });
   const ui = useUI.getState();

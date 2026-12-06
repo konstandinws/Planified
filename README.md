@@ -33,7 +33,7 @@ Trois sections, accessibles depuis la barre latérale (ou les onglets en bas sur
 - Chaque routine a des **étapes** à cocher jour par jour ; tout cocher la marque faite. Série en cours (jours ou semaines) et compteur de la semaine.
 - Cartes : titre, étapes visibles en dessous, bande de la semaine (clic sur un jour passé pour le rattraper).
 - Dans le calendrier : avec une heure fixe, elle se place toute seule les jours prévus ; sinon elle s'affiche dans la rangée du haut. Le bloc montre le titre et les étapes en dessous ; **au survol** (ou au toucher), une fenêtre affiche la checklist à cocher.
-- Les routines hebdomadaires se placent comme une activité (clic ou glisser) : chaque séance est liée à la routine.
+- **Ajouter une séance au calendrier**, de partout : onglet *Routines* de la barre latérale du calendrier (clic = prochain créneau libre, ou glisser), choix rapides en créant un événement, saisie rapide (`LeetCode 20h`, `Musculation demain 18h`), ou bouton *Ajouter au calendrier* sur la carte. Chaque séance est liée à la routine : la cocher compte pour le jour et la semaine.
 
 ### Partout
 

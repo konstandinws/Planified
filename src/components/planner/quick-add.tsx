@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { CornerDownLeft, Sparkles } from "lucide-react";
+import { CornerDownLeft, Repeat, Sparkles } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { EventIcon, Kbd } from "@/components/ui/primitives";
 import { parseQuickAdd, resolveQuickAdd } from "@/lib/quick-add";
@@ -16,12 +16,13 @@ export function QuickAdd({ today, nowMinutes }: { today: DateKey; nowMinutes: nu
   const [text, setText] = useState("");
   const events = usePlanner((s) => s.events);
   const templates = usePlanner((s) => s.templates);
+  const routines = usePlanner((s) => s.routines);
 
   const draft = useMemo(() => {
     if (!text.trim()) return null;
-    const parsed = parseQuickAdd(text, { today, templates });
+    const parsed = parseQuickAdd(text, { today, templates, routines });
     return resolveQuickAdd(parsed, { events, today, nowMinutes });
-  }, [text, today, templates, events, nowMinutes]);
+  }, [text, today, templates, routines, events, nowMinutes]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -47,6 +48,7 @@ export function QuickAdd({ today, nowMinutes }: { today: DateKey; nowMinutes: nu
           <span className="ev-dot size-1.5 shrink-0 rounded-full" />
         )}
         <span className="truncate">{draft.title}</span>
+        {draft.routineId && <Repeat className="size-3 shrink-0 opacity-70" aria-label="Séance de routine" />}
       </span>
       <span className="shrink-0 text-muted">{formatRelativeDay(draft.date, today)}</span>
       <span className="shrink-0 font-mono text-muted tabular-nums">

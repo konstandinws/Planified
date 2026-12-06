@@ -2,6 +2,7 @@
  * Natural-language quick add, in French.
  *
  *   "Sport 18h"                  -> today 18:00–19:00 (Sport template)
+ *   "LeetCode 20h"               -> a session of the LeetCode routine
  *   "Réviser maths demain 14h30 2h"
  *   "Réunion lundi 10h-11h30"
  *   "Lecture 30min"              -> next free slot, 30 min
@@ -9,7 +10,7 @@
  */
 import { addMonths, getDate, getDay, setDate } from "date-fns";
 import { clamp, findFreeSlot, fromDateKey, MINUTES_IN_DAY, shiftDateKey, toDateKey } from "./time";
-import type { DateKey, EventDraft, PlanEvent, Template } from "./types";
+import type { DateKey, EventDraft, PlanEvent, Routine, Template } from "./types";
 
 export interface ParsedQuickAdd {
   title: string;
@@ -18,6 +19,8 @@ export interface ParsedQuickAdd {
   end: number | null;
   duration: number | null;
   template?: Template;
+  /** Set when the title starts with a routine's name: the event becomes a session of it. */
+  routine?: Routine;
 }
 
 const L = "(?<![\\p{L}\\d])"; // left word boundary, unicode-aware
@@ -108,7 +111,7 @@ export function parseTaskInput(input: string, today: DateKey): { title: string; 
 
 export function parseQuickAdd(
   input: string,
-  ctx: { today: DateKey; templates: Template[] },
+  ctx: { today: DateKey; templates: Template[]; routines?: Routine[] },
 ): ParsedQuickAdd {
   let rest = ` ${input} `;
   const take = (regex: RegExp): RegExpExecArray | null => {
@@ -166,14 +169,20 @@ export function parseQuickAdd(
     .replace(/(?:\s+(?:à|a|de|le|pour|pendant|vers|@))+$/iu, "")
     .trim();
 
+  // The longest name the title starts with wins; a routine beats an activity on a tie.
   const nTitle = normalize(title);
-  const template = ctx.templates
-    .filter((t) => {
-      const n = normalize(t.title);
-      return n && (nTitle === n || nTitle.startsWith(`${n} `));
-    })
-    .sort((a, b) => b.title.length - a.title.length)[0];
-
+  const bestMatch = <T extends { title: string }>(items: T[]) =>
+    items
+      .filter((t) => {
+        const n = normalize(t.title);
+        return n && (nTitle === n || nTitle.startsWith(`${n} `));
+      })
+      .sort((a, b) => b.title.length - a.title.length)[0];
+  const template = bestMatch(ctx.templates);
+  const routine = bestMatch(ctx.routines ?? []);
+  if (routine && (!template || routine.title.length >= template.title.length)) {
+    return { title, date, start, end, duration, routine };
+  }
   return { title, date, start, end, duration, template };
 }
 
@@ -188,11 +197,11 @@ export function resolveQuickAdd(
   let duration =
     parsed.start !== null && parsed.end !== null && parsed.end > parsed.start
       ? parsed.end - parsed.start
-      : (parsed.duration ?? parsed.template?.duration ?? 60);
+      : (parsed.duration ?? parsed.routine?.duration ?? parsed.template?.duration ?? 60);
   duration = clamp(duration, 5, MINUTES_IN_DAY);
 
   const from = parsed.date === ctx.today ? ctx.nowMinutes : 8 * 60;
-  const start = parsed.start ?? findFreeSlot(dayEvents, duration, from);
+  const start = parsed.start ?? parsed.routine?.time ?? findFreeSlot(dayEvents, duration, from);
   const end = clamp(start + duration, start + 5, MINUTES_IN_DAY);
 
   return {
@@ -200,8 +209,9 @@ export function resolveQuickAdd(
     date: parsed.date,
     start: Math.min(start, MINUTES_IN_DAY - 5),
     end,
-    color: parsed.template?.color ?? "indigo",
-    icon: parsed.template?.icon,
+    color: parsed.routine?.color ?? parsed.template?.color ?? "indigo",
+    icon: parsed.routine?.icon ?? parsed.template?.icon,
     templateId: parsed.template?.id,
+    routineId: parsed.routine?.id,
   };
 }

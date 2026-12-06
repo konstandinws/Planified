@@ -8,7 +8,7 @@ import { formatClock, formatDuration, formatLongDate, weekDateKeys } from "@/lib
 import type { DateKey, Routine } from "@/lib/types";
 import { usePlanner } from "@/store/planner-store";
 import { useUI } from "@/store/ui-store";
-import { placeRoutine } from "./routine-actions";
+import { planRoutine } from "./routine-actions";
 import { RoutineChecklist } from "./routine-checklist";
 
 export function RoutineCard({
@@ -73,8 +73,8 @@ export function RoutineCard({
         {!activeToday && <p className="mt-1 px-2 text-xs text-faint">Pas prévue aujourd&apos;hui.</p>}
       </div>
 
-      {activeToday && (
-        <footer className="flex items-center gap-1 border-t border-line px-2.5 py-2">
+      <footer className="flex items-center gap-1 border-t border-line px-2.5 py-2">
+        {activeToday && (
           <button
             type="button"
             onClick={() => usePlanner.getState().setRoutineDone(routine.id, today, !log.done)}
@@ -86,18 +86,17 @@ export function RoutineCard({
             <Check className="size-3.5" strokeWidth={2.5} />
             {log.done ? "Fait aujourd'hui" : "Marquer fait"}
           </button>
-          {routine.time === undefined && (
-            <button
-              type="button"
-              onClick={() => placeRoutine(routine, { date: today, today, nowMinutes })}
-              className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium text-muted transition hover:bg-subtle hover:text-fg"
-            >
-              <CalendarPlus className="size-3.5" />
-              Planifier aujourd&apos;hui
-            </button>
-          )}
-        </footer>
-      )}
+        )}
+        <button
+          type="button"
+          onClick={() => planRoutine(routine, { date: today, today, nowMinutes })}
+          title="Choisir le jour et l'heure d'une séance"
+          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium text-muted transition hover:bg-subtle hover:text-fg"
+        >
+          <CalendarPlus className="size-3.5" />
+          Ajouter au calendrier
+        </button>
+      </footer>
     </article>
   );
 }

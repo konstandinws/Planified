@@ -47,7 +47,7 @@ export interface DragItem {
   routineId?: string;
 }
 
-export type CalendarPanel = "activities" | "tasks";
+export type CalendarPanel = "activities" | "tasks" | "routines";
 
 export interface Toast {
   id: number;

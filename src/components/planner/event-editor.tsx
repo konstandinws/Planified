@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowRight, Check, ListChecks, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, ListChecks, Repeat, Trash2, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ColorPicker, EventIcon, IconButton, Kbd, Modal } from "@/components/ui/primitives";
@@ -57,6 +57,7 @@ function EditorForm({
   onClose: () => void;
 }) {
   const templates = usePlanner((s) => s.templates);
+  const routines = usePlanner((s) => s.routines);
   const linkedTask = usePlanner((s) =>
     initial.taskId ? s.tasks.find((t) => t.id === initial.taskId) : undefined,
   );
@@ -67,6 +68,7 @@ function EditorForm({
   const [form, setForm] = useState<EventDraft>({ ...initial, notes: initial.notes ?? "" });
   const set = (patch: Partial<EventDraft>) => setForm((f) => ({ ...f, ...patch }));
   const duration = form.end - form.start;
+  const linkedRoutine = routines.find((r) => r.id === form.routineId);
 
   const setStart = (value: string) => {
     const start = parseClock(value);
@@ -138,8 +140,45 @@ function EditorForm({
         </p>
       )}
 
-      {!existing && !initial.taskId && templates.length > 0 && (
+      {linkedRoutine && (
+        <p data-color={linkedRoutine.color} className="mt-1.5 flex items-center gap-1.5 px-5 pl-[2.6rem] text-xs text-muted">
+          <Repeat className="ev-text size-3.5 shrink-0" />
+          <span className="truncate">
+            Séance de « {linkedRoutine.title} » — la cocher compte pour la routine
+          </span>
+        </p>
+      )}
+
+      {!existing && !initial.taskId && routines.length + templates.length > 0 && (
         <div className="scroll-slim mt-3 flex gap-1.5 overflow-x-auto px-5 pb-1">
+          {routines.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              data-color={r.color}
+              title="Séance de routine"
+              onClick={() =>
+                set({
+                  title: r.title,
+                  color: r.color,
+                  icon: r.icon,
+                  routineId: r.id,
+                  templateId: undefined,
+                  end: Math.min(MINUTES_IN_DAY, form.start + r.duration),
+                })
+              }
+              className={clsx(
+                "ev-soft ev-text inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition hover:brightness-95",
+                form.routineId === r.id && "ring-1 ring-[var(--ev)]",
+              )}
+            >
+              <Repeat className="size-3" />
+              {r.title}
+            </button>
+          ))}
+          {routines.length > 0 && templates.length > 0 && (
+            <span aria-hidden className="mx-0.5 w-px shrink-0 self-stretch bg-line" />
+          )}
           {templates.map((t) => (
             <button
               key={t.id}
@@ -151,6 +190,7 @@ function EditorForm({
                   color: t.color,
                   icon: t.icon,
                   templateId: t.id,
+                  routineId: undefined,
                   end: Math.min(MINUTES_IN_DAY, form.start + t.duration),
                 })
               }
