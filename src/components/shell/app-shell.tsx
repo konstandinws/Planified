@@ -75,7 +75,7 @@ function MobileTabs() {
       aria-label="Sections"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
-      <div className="mx-auto grid h-14 max-w-md grid-cols-3">
+      <div className="mx-auto grid h-14 max-w-lg grid-cols-4">
         {SECTIONS.map(({ id, href, label, icon: Icon }) => (
           <Link
             key={id}
@@ -95,7 +95,7 @@ function MobileTabs() {
   );
 }
 
-/** "1" → Calendrier, "2" → Tâches, "3" → Routines. */
+/** "1" → Accueil, "2" → Calendrier, "3" → Tâches, "4" → Routines. */
 function useSectionShortcuts() {
   const router = useRouter();
   useEffect(() => {

@@ -9,7 +9,15 @@ npm run build
 
 ## Fonctionnalités
 
-Trois sections, accessibles depuis la barre latérale (ou les onglets en bas sur mobile) : **Calendrier** (`/`), **Tâches** (`/taches`) et **Routines** (`/routines`).
+Quatre sections, accessibles depuis la barre latérale (ou les onglets en bas sur mobile) : **Accueil** (`/`), **Calendrier** (`/calendrier`), **Tâches** (`/taches`) et **Routines** (`/routines`).
+
+### Accueil
+
+Une page épurée pour la journée, en trois blocs :
+
+- *Aujourd'hui* : le programme du jour dans l'ordre (événements et routines à heure fixe). Ce qui est en cours est mis en avant, ce qui est passé s'estompe. `+` planifie quelque chose au prochain créneau libre.
+- *Routines* : les routines du jour à cocher, avec leurs sous-tâches au survol.
+- *À faire* : les 5 tâches les plus urgentes (en retard, du jour, puis par échéance) et un champ pour en ajouter une.
 
 ### Calendrier
 
@@ -43,7 +51,7 @@ Trois sections, accessibles depuis la barre latérale (ou les onglets en bas sur
 
 | Touche | Action |
 | --- | --- |
-| `1` / `2` / `3` | Calendrier / Tâches / Routines |
+| `1` / `2` / `3` / `4` | Accueil / Calendrier / Tâches / Routines |
 | `/` ou `N` | Saisie rapide (ou nouvelle tâche) |
 | `←` `→` | Jour / semaine précédent·e ou suivant·e |
 | `T` | Aujourd'hui |
@@ -54,11 +62,11 @@ Trois sections, accessibles depuis la barre latérale (ou les onglets en bas sur
 
 ```
 src/
-  app/(app)/    routes : / (calendrier), /taches, /routines, layout commun
+  app/(app)/    routes : / (accueil), /calendrier, /taches, /routines, layout commun
   lib/          logique pure (types, heures, parseur, tâches, routines, mise en page des chevauchements)
   store/        état Zustand (données persistées + état d'interface)
   hooks/        horloge partagée, détection d'hydratation
-  components/   interface (shell/*, planner/*, tasks/*, routines/*, ui/primitives)
+  components/   interface (shell/*, dashboard/*, planner/*, tasks/*, routines/*, ui/primitives)
 ```
 
 `lib/` et `store/` ne dépendent pas du DOM : ils sont réutilisables tels quels dans une app React Native (Expo), en remplaçant `localStorage` par `AsyncStorage` dans `store/planner-store.ts`.

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { CalendarPage } from "@/components/planner/calendar-page";
+import { DashboardPage } from "@/components/dashboard/dashboard-page";
 
-export const metadata: Metadata = { title: "Calendrier · Planified" };
+export const metadata: Metadata = { title: "Accueil · Planified" };
 
 export default function Home() {
-  return <CalendarPage />;
+  return <DashboardPage />;
 }

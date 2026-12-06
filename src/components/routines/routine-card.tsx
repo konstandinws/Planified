@@ -4,12 +4,13 @@ import clsx from "clsx";
 import { CalendarPlus, Check, Flame, Pencil } from "lucide-react";
 import { EventIcon, IconButton, ProgressRing } from "@/components/ui/primitives";
 import { frequencyLabel, isDueOn, logOf, streakOf, WEEKDAYS, weekCount } from "@/lib/routines";
-import { formatClock, formatDuration, formatLongDate, weekDateKeys } from "@/lib/time";
+import { formatClock, formatDuration, weekDateKeys } from "@/lib/time";
 import type { DateKey, Routine } from "@/lib/types";
 import { usePlanner } from "@/store/planner-store";
 import { useUI } from "@/store/ui-store";
 import { planRoutine } from "./routine-actions";
 import { RoutineChecklist } from "./routine-checklist";
+import { dayDotProps, RoutineDayDot } from "./routine-day-dot";
 
 export function RoutineCard({
   routine,
@@ -104,46 +105,21 @@ export function RoutineCard({
 /** This week at a glance; tap a past day to log it. */
 function WeekStrip({ routine, today }: { routine: Routine; today: DateKey }) {
   const logs = usePlanner((s) => s.routineLogs);
-  const days = weekDateKeys(today);
   return (
     <div className="grid grid-cols-7 gap-1 px-4">
-      {days.map((d, i) => {
-        const done = logOf(logs, routine.id, d).done;
-        const due = isDueOn(routine, d);
-        const locked = d > today || d < routine.start;
-        return (
-          <button
-            key={d}
-            type="button"
-            disabled={locked}
-            onClick={() => usePlanner.getState().setRoutineDone(routine.id, d, !done)}
-            title={`${formatLongDate(d)}${done ? " · fait" : ""}`}
-            className="group flex flex-col items-center gap-1 disabled:cursor-default"
-          >
-            <span className={clsx("text-[10px] font-medium", d === today ? "text-fg" : "text-faint")}>
-              {WEEKDAYS[i].short}
-            </span>
-            <span
-              className={clsx(
-                "flex size-6 items-center justify-center rounded-full transition",
-                done
-                  ? "ev-dot text-white"
-                  : d === today
-                    ? "ring-2 ring-[var(--ev)] ring-inset group-hover:bg-[color-mix(in_oklab,var(--ev)_15%,transparent)]"
-                    : due && !locked
-                      ? "border border-dashed border-faint group-hover:border-[var(--ev)]"
-                      : due
-                        ? "border border-line"
-                        : locked
-                          ? "bg-subtle/60"
-                          : "bg-subtle group-hover:bg-[color-mix(in_oklab,var(--ev)_15%,var(--subtle))]",
-              )}
-            >
-              {done && <Check className="size-3" strokeWidth={3} />}
-            </span>
-          </button>
-        );
-      })}
+      {weekDateKeys(today).map((d, i) => (
+        <button
+          key={d}
+          type="button"
+          {...dayDotProps(routine, d, today, logOf(logs, routine.id, d).done)}
+          className="group flex flex-col items-center gap-1 disabled:cursor-default"
+        >
+          <span className={clsx("text-[10px] font-medium", d === today ? "text-fg" : "text-faint")}>
+            {WEEKDAYS[i].short}
+          </span>
+          <RoutineDayDot routine={routine} date={d} today={today} />
+        </button>
+      ))}
     </div>
   );
 }

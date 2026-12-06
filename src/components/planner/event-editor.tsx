@@ -5,6 +5,7 @@ import { ArrowRight, Check, ListChecks, Repeat, Trash2, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ColorPicker, EventIcon, IconButton, Kbd, Modal } from "@/components/ui/primitives";
+import { CALENDAR_HREF } from "@/components/shell/nav";
 import { useClock } from "@/hooks/use-clock";
 import {
   clamp,
@@ -64,7 +65,7 @@ function EditorForm({
   const { addEvent, updateEvent, removeEvent, restoreEvent } = usePlanner.getState();
   const { today } = useClock();
   const router = useRouter();
-  const onCalendar = usePathname() === "/";
+  const onCalendar = usePathname() === CALENDAR_HREF;
   const [form, setForm] = useState<EventDraft>({ ...initial, notes: initial.notes ?? "" });
   const set = (patch: Partial<EventDraft>) => setForm((f) => ({ ...f, ...patch }));
   const duration = form.end - form.start;
@@ -96,7 +97,7 @@ function EditorForm({
           label: "Voir",
           run: () => {
             useUI.getState().setSelectedDate(ev.date);
-            router.push("/");
+            router.push(CALENDAR_HREF);
           },
         });
       }

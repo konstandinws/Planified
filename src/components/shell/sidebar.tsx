@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { CalendarCheck2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar";
 import { CalendarSidebar } from "@/components/planner/calendar-sidebar";
 import { RoutinesSidebar } from "@/components/routines/routines-sidebar";
 import { TasksSidebar } from "@/components/tasks/tasks-sidebar";
@@ -57,6 +58,7 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
       <div className="mx-5 border-t border-line" />
 
       <div className="scroll-slim min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-6">
+        {section === "dashboard" && <DashboardSidebar onNavigate={close} />}
         {section === "calendar" && <CalendarSidebar onNavigate={close} withDayPanel={inDrawer} />}
         {section === "tasks" && <TasksSidebar onNavigate={close} />}
         {section === "routines" && <RoutinesSidebar />}

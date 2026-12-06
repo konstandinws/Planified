@@ -12,7 +12,15 @@ import { useUI } from "@/store/ui-store";
 
 export const QUICK_ADD_ID = "quick-add";
 
-export function QuickAdd({ today, nowMinutes }: { today: DateKey; nowMinutes: number }) {
+export function QuickAdd({
+  today,
+  nowMinutes,
+  className = "px-4 pt-3 pb-3 sm:px-5",
+}: {
+  today: DateKey;
+  nowMinutes: number;
+  className?: string;
+}) {
   const [text, setText] = useState("");
   const events = usePlanner((s) => s.events);
   const templates = usePlanner((s) => s.templates);
@@ -59,7 +67,7 @@ export function QuickAdd({ today, nowMinutes }: { today: DateKey; nowMinutes: nu
   );
 
   return (
-    <form onSubmit={submit} className="px-4 pt-3 pb-3 sm:px-5">
+    <form onSubmit={submit} className={className}>
       <label
         className={clsx(
           "flex h-11 items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 shadow-[0_1px_2px_oklch(0_0_0/0.04)] transition",
