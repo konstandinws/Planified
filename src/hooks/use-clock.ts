@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import { minutesOfDay, toDateKey } from "@/lib/time";
 
 // A shared clock ticking every 30s. On the server (and during hydration) it reports 0,
 // so time-dependent UI only renders in the browser.
@@ -46,4 +47,13 @@ export function useHydrated() {
     () => true,
     () => false,
   );
+}
+
+/** Today's date key and minutes since midnight, from the shared clock. Browser only. */
+export function useClock() {
+  const now = useNow();
+  return useMemo(() => {
+    const d = new Date(now);
+    return { now, today: toDateKey(d), nowMinutes: minutesOfDay(d) };
+  }, [now]);
 }

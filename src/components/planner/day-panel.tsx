@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import { Check } from "lucide-react";
 import { useMemo } from "react";
+import { RoutineDayList } from "@/components/routines/routine-day-list";
 import { formatClock, formatDuration, formatRelativeDay } from "@/lib/time";
 import type { DateKey } from "@/lib/types";
 import { usePlanner } from "@/store/planner-store";
@@ -15,7 +16,10 @@ export function DayPanel({ today, selectedDate }: { today: DateKey; selectedDate
   const toggleDone = usePlanner((s) => s.toggleDone);
 
   const events = useMemo(
-    () => allEvents.filter((e) => e.date === selectedDate).sort((a, b) => a.start - b.start),
+    () =>
+      allEvents
+        .filter((e) => e.date === selectedDate && !e.routineId)
+        .sort((a, b) => a.start - b.start),
     [allEvents, selectedDate],
   );
   const done = events.filter((e) => e.done).length;
@@ -89,6 +93,11 @@ export function DayPanel({ today, selectedDate }: { today: DateKey; selectedDate
             ))}
           </ul>
         )}
+      </section>
+
+      <section>
+        <h2 className="mb-2 text-[13px] font-semibold">Routines</h2>
+        <RoutineDayList date={selectedDate} today={today} empty="Aucune routine ce jour-là." />
       </section>
 
       <section className="flex flex-col">

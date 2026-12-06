@@ -42,6 +42,10 @@ export interface PlanEvent {
   notes?: string;
   done: boolean;
   templateId?: string;
+  /** Task this event schedules; completing one completes the other. */
+  taskId?: string;
+  /** Routine session: its done state and steps live in the routine's log for this date. */
+  routineId?: string;
 }
 
 /** A reusable activity ("Sport", "Étudier"…) you can drop on the calendar. */
@@ -53,6 +57,65 @@ export interface Template {
   /** Default duration in minutes. */
   duration: number;
 }
+
+export interface Project {
+  id: string;
+  title: string;
+  color: ColorKey;
+  icon: IconKey;
+  notes?: string;
+  createdAt: number;
+}
+
+/** A to-do. Without projectId it lives in the inbox ("À faire"); with one it's a project's sub-task. */
+export interface Task {
+  id: string;
+  title: string;
+  done: boolean;
+  projectId?: string;
+  due?: DateKey;
+  notes?: string;
+  createdAt: number;
+  completedAt?: number;
+}
+
+export interface RoutineStep {
+  id: string;
+  title: string;
+}
+
+/** Weekdays use date-fns numbering: 0 = dimanche … 6 = samedi. */
+export type Frequency =
+  | { type: "daily" }
+  | { type: "days"; days: number[] }
+  | { type: "weekly"; min: number; max: number };
+
+/** Something done again and again, with no end: "LeetCode tous les jours", "Muscu 3–5×/semaine". */
+export interface Routine {
+  id: string;
+  title: string;
+  color: ColorKey;
+  icon: IconKey;
+  steps: RoutineStep[];
+  frequency: Frequency;
+  /** Fixed start time: daily / fixed-day routines then show on the calendar by themselves. */
+  time?: number;
+  /** Minutes. */
+  duration: number;
+  notes?: string;
+  /** First day the routine applies. */
+  start: DateKey;
+  createdAt: number;
+}
+
+/** Progress of one routine on one day. */
+export interface RoutineLog {
+  checked: string[];
+  done: boolean;
+}
+
+/** What the Tasks screen shows. */
+export type TaskListId = "inbox" | "today" | "projects" | `project:${string}`;
 
 export type ViewMode = "day" | "week";
 

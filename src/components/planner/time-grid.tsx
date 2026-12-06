@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { Check } from "lucide-react";
+import { Check, Repeat } from "lucide-react";
 import {
   useEffect,
   useMemo,
@@ -12,10 +12,17 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { EventIcon } from "@/components/ui/primitives";
+import {
+  closeRoutinePopover,
+  routineAnchorProps,
+  toggleRoutinePopover,
+} from "@/components/routines/routine-popover";
+import { routineDragItem } from "@/components/routines/routine-actions";
+import { CheckCircle, EventIcon } from "@/components/ui/primitives";
 import { layoutDay } from "@/lib/layout";
+import { isVirtualId, logOf, routineEntries, virtualId, type RoutineEntry } from "@/lib/routines";
 import { clamp, formatClock, fromDateKey, MINUTES_IN_DAY, snap, SNAP } from "@/lib/time";
-import type { ColorKey, DateKey, PlanEvent } from "@/lib/types";
+import type { ColorKey, DateKey, PlanEvent, Routine } from "@/lib/types";
 import { usePlanner } from "@/store/planner-store";
 import { useUI } from "@/store/ui-store";
 
@@ -49,11 +56,13 @@ interface TimeGridProps {
 
 export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridProps) {
   const events = usePlanner((s) => s.events);
+  const routines = usePlanner((s) => s.routines);
+  const routineLogs = usePlanner((s) => s.routineLogs);
   const updateEvent = usePlanner((s) => s.updateEvent);
   const addEvent = usePlanner((s) => s.addEvent);
   const setView = usePlanner((s) => s.setView);
   const editor = useUI((s) => s.editor);
-  const draggedTemplate = useUI((s) => s.draggedTemplate);
+  const dragItem = useUI((s) => s.dragItem);
   const flashId = useUI((s) => s.flashId);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -120,9 +129,39 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
   const openDraftAt = (date: DateKey, start: number, end: number) =>
     useUI.getState().openDraft({ title: "", date, start, end, color: "indigo" });
 
+  /** Click on an event: routines show their checklist, other events open the editor. */
+  const openEvent = (event: PlanEvent, anchor: HTMLElement) => {
+    if (event.routineId) {
+      toggleRoutinePopover(anchor, {
+        routineId: event.routineId,
+        date: event.date,
+        eventId: isVirtualId(event.id) ? undefined : event.id,
+      });
+    } else {
+      useUI.getState().openEvent(event.id);
+    }
+  };
+
+  /** Applies a new slot; a routine's automatic occurrence becomes a session for that day. */
+  const commitSlot = (event: PlanEvent, slot: { date: DateKey; start: number; end: number }) => {
+    if (!isVirtualId(event.id)) {
+      updateEvent(event.id, slot);
+      return;
+    }
+    const ev = addEvent({
+      title: event.title,
+      color: event.color,
+      icon: event.icon,
+      routineId: event.routineId,
+      ...slot,
+    });
+    useUI.getState().flash(ev.id);
+  };
+
   const startCreate = (date: DateKey, e: ReactPointerEvent) => {
     const col = columns.current.get(date);
     if (!col) return;
+    closeRoutinePopover();
     const anchor = Math.floor(clamp(minuteAt(col, e.clientY), 0, MINUTES_IN_DAY - 1) / SNAP) * SNAP;
     track<Of<"create">>(
       { type: "create", date, anchor, current: anchor },
@@ -139,10 +178,13 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
     );
   };
 
-  const startMove = (event: PlanEvent, e: ReactPointerEvent) => {
+  const startMove = (event: PlanEvent, e: ReactPointerEvent<HTMLElement>) => {
     const col = columns.current.get(event.date);
     if (!col) return;
+    const anchor = e.currentTarget;
+    const virtual = isVirtualId(event.id);
     const duration = event.end - event.start;
+    closeRoutinePopover();
     track<Of<"move">>(
       {
         type: "move",
@@ -158,13 +200,15 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
       (prev, ev) => {
         const moved = prev.moved || Math.hypot(ev.clientX - prev.x, ev.clientY - prev.y) > 4;
         if (!moved) return prev;
-        const [date, el] = columnAt(ev.clientX) ?? [prev.date, columns.current.get(prev.date) ?? col];
+        // An automatic routine occurrence only moves within its own day.
+        const hit = virtual ? null : columnAt(ev.clientX);
+        const [date, el] = hit ?? [prev.date, columns.current.get(prev.date) ?? col];
         const start = clamp(snap(minuteAt(el, ev.clientY) - prev.grab), 0, MINUTES_IN_DAY - duration);
         return { ...prev, moved, date, start, end: start + duration };
       },
       (final) => {
-        if (!final.moved) useUI.getState().openEvent(event.id);
-        else updateEvent(event.id, { date: final.date, start: final.start, end: final.end });
+        if (!final.moved) openEvent(event, anchor);
+        else commitSlot(event, { date: final.date, start: final.start, end: final.end });
       },
     );
   };
@@ -172,36 +216,57 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
   const startResize = (event: PlanEvent) => {
     const col = columns.current.get(event.date);
     if (!col) return;
+    closeRoutinePopover();
     track<Of<"resize">>(
       { type: "resize", id: event.id, date: event.date, start: event.start, end: event.end },
       (prev, ev) => ({
         ...prev,
         end: clamp(snap(minuteAt(col, ev.clientY)), prev.start + SNAP, MINUTES_IN_DAY),
       }),
-      (final) => updateEvent(event.id, { end: final.end }),
+      (final) => commitSlot(event, { date: event.date, start: event.start, end: final.end }),
     );
   };
 
-  const dropTemplate = (date: DateKey, start: number) => {
-    const t = useUI.getState().draggedTemplate;
-    if (!t) return;
-    const ev = addEvent({
-      title: t.title,
-      date,
-      start,
-      end: Math.min(MINUTES_IN_DAY, start + t.duration),
-      color: t.color,
-      icon: t.icon,
-      templateId: t.id,
-    });
-    useUI.getState().setDraggedTemplate(null);
+  const dropItem = (date: DateKey, start: number) => {
+    const item = useUI.getState().dragItem;
+    if (!item) return;
+    const { duration, ...rest } = item;
+    const ev = addEvent({ ...rest, date, start, end: Math.min(MINUTES_IN_DAY, start + duration) });
+    useUI.getState().setDragItem(null);
     useUI.getState().flash(ev.id);
   };
 
-  // Events as currently displayed (a dragged event follows the pointer).
+  // Routines of each visible day: timed ones go on the grid, the others in the top row.
+  const routinesByDate = useMemo(
+    () => new Map(dates.map((d) => [d, routineEntries(routines, routineLogs, events, d, today)])),
+    [dates, routines, routineLogs, events, today],
+  );
+  const routineById = useMemo(() => new Map(routines.map((r) => [r.id, r])), [routines]);
+
+  // Events as displayed: stored events + automatic routine occurrences,
+  // with a dragged event following the pointer.
   const byDate = useMemo(() => {
     const map = new Map<DateKey, PlanEvent[]>(dates.map((d) => [d, []]));
-    for (const e of events) {
+    const all: PlanEvent[] = events.map((e) =>
+      e.routineId ? { ...e, done: logOf(routineLogs, e.routineId, e.date).done } : e,
+    );
+    for (const [d, entries] of routinesByDate) {
+      for (const { routine: r, start, end, eventId } of entries) {
+        if (eventId || start === undefined || end === undefined) continue;
+        all.push({
+          id: virtualId(r.id, d),
+          title: r.title,
+          date: d,
+          start,
+          end,
+          color: r.color,
+          icon: r.icon,
+          done: logOf(routineLogs, r.id, d).done,
+          routineId: r.id,
+        });
+      }
+    }
+    for (const e of all) {
       const live =
         interaction && interaction.type !== "create" && interaction.id === e.id
           ? { ...e, date: interaction.date, start: interaction.start, end: interaction.end }
@@ -209,8 +274,10 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
       map.get(live.date)?.push(live);
     }
     return map;
-  }, [events, dates, interaction]);
+  }, [events, dates, interaction, routinesByDate, routineLogs]);
 
+  const allDay = dates.map((d) => (routinesByDate.get(d) ?? []).filter((e) => e.start === undefined));
+  const hasAllDay = allDay.some((list) => list.length > 0);
   const activeId = interaction && interaction.type !== "create" ? interaction.id : null;
 
   return (
@@ -219,39 +286,58 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
       className="scroll-slim relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
       style={{ ["--hour" as string]: `${HOUR_PX}px` }}
     >
-      {isWeek && (
-        <div className="sticky top-0 z-30 flex border-b border-line bg-surface/90 backdrop-blur">
-          <div className="w-14 shrink-0" />
-          {dates.map((d) => {
-            const date = fromDateKey(d);
-            const isToday = d === today;
-            return (
-              <button
-                key={d}
-                type="button"
-                onClick={() => {
-                  useUI.getState().setSelectedDate(d);
-                  setView("day");
-                }}
-                className={clsx(
-                  "group flex flex-1 flex-col items-center gap-0.5 border-l border-line py-2 transition first:border-l-0 hover:bg-subtle",
-                  d === selectedDate && !isToday && "bg-subtle/60",
-                )}
-              >
-                <span className="text-[11px] font-medium uppercase tracking-wide text-faint">
-                  {format(date, "EEE", { locale: fr }).replace(".", "")}
-                </span>
-                <span
-                  className={clsx(
-                    "flex size-7 items-center justify-center rounded-full text-sm font-semibold tabular-nums",
-                    isToday ? "bg-accent text-accent-fg" : "text-fg",
-                  )}
-                >
-                  {format(date, "d")}
-                </span>
-              </button>
-            );
-          })}
+      {(isWeek || hasAllDay) && (
+        <div className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
+          {isWeek && (
+            <div className="flex">
+              <div className="w-14 shrink-0" />
+              {dates.map((d) => {
+                const date = fromDateKey(d);
+                const isToday = d === today;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => {
+                      useUI.getState().setSelectedDate(d);
+                      setView("day");
+                    }}
+                    className={clsx(
+                      "group flex flex-1 flex-col items-center gap-0.5 border-l border-line py-2 transition first:border-l-0 hover:bg-subtle",
+                      d === selectedDate && !isToday && "bg-subtle/60",
+                    )}
+                  >
+                    <span className="text-[11px] font-medium tracking-wide text-faint uppercase">
+                      {format(date, "EEE", { locale: fr }).replace(".", "")}
+                    </span>
+                    <span
+                      className={clsx(
+                        "flex size-7 items-center justify-center rounded-full text-sm font-semibold tabular-nums",
+                        isToday ? "bg-accent text-accent-fg" : "text-fg",
+                      )}
+                    >
+                      {format(date, "d")}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {hasAllDay && (
+            <div className={clsx("flex", isWeek && "border-t border-line")}>
+              <div className="flex w-14 shrink-0 items-start justify-end pt-2 pr-2 text-faint" title="Routines du jour">
+                <Repeat className="size-3.5" />
+              </div>
+              {dates.map((d, i) => (
+                <div key={d} className="flex min-w-0 flex-1 flex-wrap gap-1 border-l border-line p-1">
+                  {allDay[i].map((entry) => (
+                    <RoutineChip key={entry.routine.id} entry={entry} today={today} />
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -261,7 +347,7 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
           {HOURS.slice(1).map((h) => (
             <span
               key={h}
-              className="absolute right-2 -translate-y-1/2 font-mono text-[10.5px] tabular-nums text-faint"
+              className="absolute right-2 -translate-y-1/2 font-mono text-[10.5px] text-faint tabular-nums"
               style={{ top: h * HOUR_PX }}
             >
               {String(h).padStart(2, "0")}:00
@@ -269,7 +355,7 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
           ))}
           {dates.includes(today) && (
             <span
-              className="absolute right-1 z-10 -translate-y-1/2 rounded-md bg-now px-1 py-px font-mono text-[10px] font-semibold tabular-nums text-white"
+              className="absolute right-1 z-10 -translate-y-1/2 rounded-md bg-now px-1 py-px font-mono text-[10px] font-semibold text-white tabular-nums"
               style={{ top: nowMinutes * PX_PER_MIN }}
             >
               {formatClock(nowMinutes)}
@@ -289,12 +375,12 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
           if (editor?.mode === "create" && editor.draft.date === d) {
             ghosts.push({ ...editor.draft, title: editor.draft.title || "Nouvel événement" });
           }
-          if (draggedTemplate && dropAt?.date === d) {
+          if (dragItem && dropAt?.date === d) {
             ghosts.push({
               start: dropAt.start,
-              end: dropAt.start + draggedTemplate.duration,
-              color: draggedTemplate.color,
-              title: draggedTemplate.title,
+              end: dropAt.start + dragItem.duration,
+              color: dragItem.color,
+              title: dragItem.title,
             });
           }
 
@@ -316,7 +402,7 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
                 openDraftAt(d, start, Math.min(MINUTES_IN_DAY, start + 60));
               }}
               onDragOverAt={(clientY) => {
-                const t = useUI.getState().draggedTemplate;
+                const t = useUI.getState().dragItem;
                 const col = columns.current.get(d);
                 if (!t || !col) return false;
                 const start = clamp(
@@ -329,22 +415,35 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
               }}
               onDragLeave={() => setDropAt((prev) => (prev?.date === d ? null : prev))}
               onDrop={() => {
-                if (dropAt?.date === d) dropTemplate(d, dropAt.start);
+                if (dropAt?.date === d) dropItem(d, dropAt.start);
                 setDropAt(null);
               }}
             >
-              {layoutDay(dayEvents).map(({ item, lane, lanes }) => (
-                <EventCard
-                  key={item.id}
-                  event={item}
-                  lane={lane}
-                  lanes={lanes}
-                  active={activeId === item.id}
-                  flashing={flashId === item.id}
-                  onPointerDown={(e) => startMove(item, e)}
-                  onResizeDown={() => startResize(item)}
-                />
-              ))}
+              {layoutDay(dayEvents).map(({ item, lane, lanes }) => {
+                const routine = item.routineId ? routineById.get(item.routineId) : undefined;
+                return (
+                  <EventCard
+                    key={item.id}
+                    event={item}
+                    routine={routine}
+                    checked={routine ? logOf(routineLogs, routine.id, item.date).checked : undefined}
+                    lane={lane}
+                    lanes={lanes}
+                    active={activeId === item.id}
+                    flashing={flashId === item.id}
+                    onPointerDown={(e) => startMove(item, e)}
+                    onResizeDown={() => startResize(item)}
+                    onOpen={(el) => openEvent(item, el)}
+                    onToggleDone={() => {
+                      if (item.routineId) {
+                        usePlanner.getState().setRoutineDone(item.routineId, item.date, !item.done);
+                      } else {
+                        usePlanner.getState().toggleDone(item.id);
+                      }
+                    }}
+                  />
+                );
+              })}
               {ghosts.map((g, i) => (
                 <Ghost key={i} {...g} />
               ))}
@@ -352,6 +451,51 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** A routine without a time slot, pinned at the top of its day. Drag it onto the grid to schedule it. */
+function RoutineChip({ entry, today }: { entry: RoutineEntry; today: DateKey }) {
+  const { routine: r, date } = entry;
+  const log = usePlanner((s) => logOf(s.routineLogs, r.id, date));
+  const target = { routineId: r.id, date };
+  return (
+    <div
+      data-color={r.color}
+      {...routineAnchorProps(target)}
+      draggable
+      onDragStart={(e) => {
+        closeRoutinePopover();
+        e.dataTransfer.effectAllowed = "copy";
+        e.dataTransfer.setData("text/plain", r.title);
+        useUI.getState().setDragItem(routineDragItem(r));
+      }}
+      onDragEnd={() => useUI.getState().setDragItem(null)}
+      className={clsx(
+        "ev-soft flex h-7 max-w-full min-w-0 cursor-grab items-center gap-1.5 rounded-md pr-2 pl-1 text-[12px] active:cursor-grabbing",
+        log.done && "opacity-60",
+      )}
+    >
+      <CheckCircle
+        checked={log.done}
+        onToggle={() => usePlanner.getState().setRoutineDone(r.id, date, !log.done)}
+        label={log.done ? "Marquer à faire" : "Marquer fait"}
+        className={clsx("size-4", date > today && "pointer-events-none opacity-40")}
+      />
+      <button
+        type="button"
+        onClick={(e) => toggleRoutinePopover(e.currentTarget.parentElement ?? e.currentTarget, target)}
+        className="ev-text flex min-w-0 items-center gap-1 font-medium"
+      >
+        <EventIcon icon={r.icon} className="size-3 shrink-0" />
+        <span className={clsx("truncate", log.done && "line-through")}>{r.title}</span>
+        {r.steps.length > 0 && !log.done && (
+          <span className="shrink-0 font-mono text-[10.5px] opacity-70 tabular-nums">
+            {log.checked.length}/{r.steps.length}
+          </span>
+        )}
+      </button>
     </div>
   );
 }
@@ -423,7 +567,7 @@ function DayColumn({
           className="pointer-events-none absolute inset-x-0 z-20 h-px bg-now"
           style={{ top: nowMinutes * PX_PER_MIN }}
         >
-          <span className="absolute -left-1 -top-1 size-2 rounded-full bg-now" />
+          <span className="absolute -top-1 -left-1 size-2 rounded-full bg-now" />
         </div>
       )}
     </div>
@@ -432,26 +576,40 @@ function DayColumn({
 
 function EventCard({
   event,
+  routine,
+  checked,
   lane,
   lanes,
   active,
   flashing,
   onPointerDown,
   onResizeDown,
+  onOpen,
+  onToggleDone,
 }: {
   event: PlanEvent;
+  routine?: Routine;
+  checked?: string[];
   lane: number;
   lanes: number;
   active: boolean;
   flashing: boolean;
-  onPointerDown: (e: ReactPointerEvent) => void;
+  onPointerDown: (e: ReactPointerEvent<HTMLElement>) => void;
   onResizeDown: () => void;
+  onOpen: (el: HTMLElement) => void;
+  onToggleDone: () => void;
 }) {
-  const toggleDone = usePlanner((s) => s.toggleDone);
   const lastPointer = useRef<string>("mouse");
   const duration = event.end - event.start;
   const compact = duration < 45;
-  const open = () => useUI.getState().openEvent(event.id);
+  const height = Math.max(duration * PX_PER_MIN - 2, 14);
+  const virtual = isVirtualId(event.id);
+  const anchor = routine
+    ? routineAnchorProps({ routineId: routine.id, date: event.date, eventId: virtual ? undefined : event.id })
+    : {};
+  // Room left for steps under the title and time, at ~16px per line.
+  const stepRows = routine && !compact ? Math.max(0, Math.floor((height - 38) / 16)) : 0;
+  const stepsDone = checked?.length ?? 0;
 
   return (
     <div
@@ -460,8 +618,9 @@ function EventCard({
       role="button"
       tabIndex={0}
       aria-label={`${event.title}, ${formatClock(event.start)} à ${formatClock(event.end)}`}
+      {...anchor}
       className={clsx(
-        "ev-card group absolute select-none overflow-hidden rounded-md pr-1.5 pl-2.5 text-[12px] leading-tight outline-none focus-visible:ring-2 focus-visible:ring-[var(--ev)]",
+        "ev-card group absolute overflow-hidden rounded-md pr-1.5 pl-2.5 text-[12px] leading-tight outline-none select-none focus-visible:ring-2 focus-visible:ring-[var(--ev)]",
         compact ? "flex items-center" : "pt-1",
         active ? "z-20 cursor-grabbing shadow-pop" : "cursor-pointer hover:z-10",
         event.done && !active && "opacity-55",
@@ -469,7 +628,7 @@ function EventCard({
       )}
       style={{
         top: event.start * PX_PER_MIN + 1,
-        height: Math.max(duration * PX_PER_MIN - 2, 14),
+        height,
         left: `calc(${(lane / lanes) * 100}% + 2px)`,
         width: `calc(${100 / lanes}% - 4px)`,
         touchAction: "manipulation",
@@ -481,22 +640,25 @@ function EventCard({
         e.stopPropagation();
         onPointerDown(e);
       }}
-      onClick={() => {
-        if (lastPointer.current === "touch") open();
+      onClick={(e) => {
+        if (lastPointer.current === "touch") onOpen(e.currentTarget);
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          open();
+          onOpen(e.currentTarget);
         }
       }}
     >
       {compact ? (
         <div className="flex min-w-0 items-center gap-1.5">
           <EventIcon icon={event.icon} className="size-3 shrink-0" />
-          <span className={clsx("truncate font-medium", event.done && "line-through")}>
-            {event.title}
-          </span>
+          <span className={clsx("truncate font-medium", event.done && "line-through")}>{event.title}</span>
+          {routine && routine.steps.length > 0 && (
+            <span className="shrink-0 font-mono text-[10.5px] tabular-nums opacity-70">
+              {stepsDone}/{routine.steps.length}
+            </span>
+          )}
           <span className="shrink-0 font-mono text-[10.5px] tabular-nums opacity-70">
             {formatClock(event.start)}
           </span>
@@ -509,10 +671,13 @@ function EventCard({
               {event.title}
             </span>
           </div>
-          <span className="font-mono text-[10.5px] tabular-nums opacity-70">
+          <span className="flex items-center gap-1 font-mono text-[10.5px] tabular-nums opacity-70">
+            {routine && <Repeat className="size-2.5 shrink-0" />}
             {formatClock(event.start)} – {formatClock(event.end)}
+            {routine && routine.steps.length > 0 && ` · ${stepsDone}/${routine.steps.length}`}
           </span>
-          {event.notes && duration >= 90 && (
+          {routine && stepRows > 0 && <StepPreview routine={routine} checked={checked} rows={stepRows} />}
+          {!routine && event.notes && duration >= 90 && (
             <span className="mt-0.5 line-clamp-2 text-[11px] opacity-60">{event.notes}</span>
           )}
         </div>
@@ -525,7 +690,7 @@ function EventCard({
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
-            toggleDone(event.id);
+            onToggleDone();
           }}
           className={clsx(
             "absolute top-1 right-1 flex size-4 items-center justify-center rounded-full border transition",
@@ -549,6 +714,35 @@ function EventCard({
         className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize"
       />
     </div>
+  );
+}
+
+/** A routine's steps under its title, as many as the block can hold. */
+function StepPreview({ routine, checked, rows }: { routine: Routine; checked?: string[]; rows: number }) {
+  const overflow = routine.steps.length > rows;
+  const shown = routine.steps.slice(0, overflow ? rows - 1 : rows);
+  return (
+    <ul className="mt-1 space-y-px">
+      {shown.map((step) => {
+        const isChecked = checked?.includes(step.id);
+        return (
+          <li key={step.id} className="flex h-[15px] min-w-0 items-center gap-1.5 text-[11px]">
+            <span
+              className={clsx(
+                "flex size-2.5 shrink-0 items-center justify-center rounded-full border",
+                isChecked ? "ev-dot border-transparent text-white" : "border-current opacity-50",
+              )}
+            >
+              {isChecked && <Check className="size-2" strokeWidth={4} />}
+            </span>
+            <span className={clsx("truncate", isChecked && "line-through opacity-60")}>{step.title}</span>
+          </li>
+        );
+      })}
+      {overflow && (
+        <li className="h-[15px] pl-4 text-[11px] opacity-60">+{routine.steps.length - shown.length} autres</li>
+      )}
+    </ul>
   );
 }
 

@@ -208,13 +208,16 @@ export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  stretch,
 }: {
   value: T;
-  options: { value: T; label: string; hint?: string }[];
+  options: { value: T; label: ReactNode; hint?: string }[];
   onChange: (v: T) => void;
+  /** Fill the available width, options sharing it equally. */
+  stretch?: boolean;
 }) {
   return (
-    <div className="inline-flex rounded-lg border border-line bg-subtle p-0.5">
+    <div className={clsx("rounded-lg border border-line bg-subtle p-0.5", stretch ? "flex" : "inline-flex")}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -222,7 +225,8 @@ export function Segmented<T extends string>({
           title={o.hint}
           onClick={() => onChange(o.value)}
           className={clsx(
-            "rounded-md px-3 py-1 text-[13px] font-medium transition",
+            "inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1 text-[13px] font-medium transition",
+            stretch && "flex-1",
             value === o.value ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg",
           )}
         >
@@ -230,5 +234,77 @@ export function Segmented<T extends string>({
         </button>
       ))}
     </div>
+  );
+}
+
+export function SidebarHeading({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="mb-1.5 flex h-6 items-center justify-between px-1">
+      <h2 className="text-[11px] font-medium tracking-wide text-faint uppercase">{children}</h2>
+      {action}
+    </div>
+  );
+}
+
+/** Small circular progress, colored by the closest data-color (falls back to the accent). */
+export function ProgressRing({ value, size = 16 }: { value: number; size?: number }) {
+  const stroke = 2.25;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90 shrink-0" aria-hidden>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-line" />
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        fill="none"
+        strokeWidth={stroke}
+        strokeLinecap="round"
+        strokeDasharray={c}
+        strokeDashoffset={c * (1 - Math.min(1, Math.max(0, value)))}
+        className="transition-[stroke-dashoffset] duration-500"
+        style={{ stroke: "var(--ev, var(--accent))" }}
+      />
+    </svg>
+  );
+}
+
+/** Round checkbox, colored by the closest data-color. */
+export function CheckCircle({
+  checked,
+  onToggle,
+  label,
+  className,
+}: {
+  checked: boolean;
+  onToggle: () => void;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+      className={clsx(
+        "flex size-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition",
+        checked
+          ? "border-transparent bg-[var(--ev,var(--accent))] text-white"
+          : "border-faint hover:border-[var(--ev,var(--accent))] hover:bg-[color-mix(in_oklab,var(--ev,var(--accent))_12%,transparent)]",
+        className,
+      )}
+    >
+      {checked && (
+        <svg viewBox="0 0 12 12" className="size-2.5" aria-hidden>
+          <path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
+    </button>
   );
 }

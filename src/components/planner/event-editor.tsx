@@ -1,14 +1,17 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowRight, Check, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, ListChecks, Trash2, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ColorPicker, EventIcon, IconButton, Kbd, Modal } from "@/components/ui/primitives";
+import { useClock } from "@/hooks/use-clock";
 import {
   clamp,
   formatClock,
   formatDuration,
   formatLongDate,
+  formatRelativeDay,
   MINUTES_IN_DAY,
   parseClock,
   SNAP,
@@ -54,7 +57,13 @@ function EditorForm({
   onClose: () => void;
 }) {
   const templates = usePlanner((s) => s.templates);
+  const linkedTask = usePlanner((s) =>
+    initial.taskId ? s.tasks.find((t) => t.id === initial.taskId) : undefined,
+  );
   const { addEvent, updateEvent, removeEvent, restoreEvent } = usePlanner.getState();
+  const { today } = useClock();
+  const router = useRouter();
+  const onCalendar = usePathname() === "/";
   const [form, setForm] = useState<EventDraft>({ ...initial, notes: initial.notes ?? "" });
   const set = (patch: Partial<EventDraft>) => setForm((f) => ({ ...f, ...patch }));
   const duration = form.end - form.start;
@@ -78,7 +87,17 @@ function EditorForm({
       updateEvent(existing.id, data);
     } else {
       const ev = addEvent(data);
-      useUI.getState().flash(ev.id);
+      const ui = useUI.getState();
+      ui.flash(ev.id);
+      if (!onCalendar) {
+        ui.showToast(`Planifié · ${formatRelativeDay(ev.date, today)} ${formatClock(ev.start)}`, {
+          label: "Voir",
+          run: () => {
+            useUI.getState().setSelectedDate(ev.date);
+            router.push("/");
+          },
+        });
+      }
     }
     onClose();
   };
@@ -86,7 +105,7 @@ function EditorForm({
   const remove = () => {
     if (!existing) return;
     removeEvent(existing.id);
-    useUI.getState().showToast(`« ${existing.title} » supprimé`, () => restoreEvent(existing));
+    useUI.getState().showUndo(`« ${existing.title} » supprimé`, () => restoreEvent(existing));
     onClose();
   };
 
@@ -110,7 +129,16 @@ function EditorForm({
         </IconButton>
       </div>
 
-      {!existing && templates.length > 0 && (
+      {linkedTask && (
+        <p className="mt-1.5 flex items-center gap-1.5 px-5 pl-[2.6rem] text-xs text-muted">
+          <ListChecks className="size-3.5 shrink-0" />
+          <span className="truncate">
+            Tâche liée — la cocher ici la coche aussi dans Tâches
+          </span>
+        </p>
+      )}
+
+      {!existing && !initial.taskId && templates.length > 0 && (
         <div className="scroll-slim mt-3 flex gap-1.5 overflow-x-auto px-5 pb-1">
           {templates.map((t) => (
             <button

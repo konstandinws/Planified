@@ -31,7 +31,7 @@ export function QuickAdd({ today, nowMinutes }: { today: DateKey; nowMinutes: nu
     const ui = useUI.getState();
     ui.setSelectedDate(draft.date);
     ui.flash(ev.id);
-    ui.showToast(
+    ui.showUndo(
       `${draft.title} · ${formatRelativeDay(draft.date, today)} ${formatClock(draft.start)}`,
       () => removeEvent(ev.id),
     );

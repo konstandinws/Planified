@@ -57,6 +57,55 @@ function parseDuration(token: string): number | null {
   return mins ? Number(mins[1]) : null;
 }
 
+type Take = (regex: RegExp) => RegExpExecArray | null;
+
+/** Removes the first date expression ("demain", "lundi", "12/01", "le 15"…) and returns it. */
+function takeDate(take: Take, today: DateKey): DateKey | null {
+  if (take(re(`${L}apr[eè]s[\\s-]demain${R}`))) return shiftDateKey(today, 2);
+  if (take(re(`${L}demain${R}`))) return shiftDateKey(today, 1);
+  if (take(re(`${L}(?:aujourd'?hui|auj)${R}`))) return today;
+
+  const wd = take(re(`${L}(${Object.keys(WEEKDAYS).join("|")})(\\s+prochain)?${R}`));
+  if (wd) {
+    const target = WEEKDAYS[normalize(wd[1])];
+    let offset = (target - getDay(fromDateKey(today)) + 7) % 7;
+    if (offset === 0 && wd[2]) offset = 7;
+    return shiftDateKey(today, offset);
+  }
+
+  const base = fromDateKey(today);
+  const dm = take(re(`${L}(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?${R}`));
+  if (dm) {
+    const year = dm[3] ? Number(dm[3].length === 2 ? `20${dm[3]}` : dm[3]) : base.getFullYear();
+    const d = new Date(year, Number(dm[2]) - 1, Number(dm[1]));
+    if (Number.isNaN(d.getTime())) return null;
+    // "01/01" typed in December means next January.
+    if (!dm[3] && toDateKey(d) < today) d.setFullYear(year + 1);
+    return toDateKey(d);
+  }
+
+  const le = take(re(`${L}le\\s+(\\d{1,2})${R}(?!\\s*(?:h|:|min|mn))`));
+  if (le) {
+    const day = Number(le[1]);
+    if (day < 1 || day > 31) return null;
+    return toDateKey(day >= getDate(base) ? setDate(base, day) : setDate(addMonths(base, 1), day));
+  }
+  return null;
+}
+
+/** "Rendre le devoir demain" -> { title: "Rendre le devoir", due: <tomorrow> } */
+export function parseTaskInput(input: string, today: DateKey): { title: string; due?: DateKey } {
+  let rest = ` ${input} `;
+  const take: Take = (regex) => {
+    const m = regex.exec(rest);
+    if (m) rest = `${rest.slice(0, m.index)} ${rest.slice(m.index + m[0].length)}`;
+    return m;
+  };
+  const due = takeDate(take, today) ?? undefined;
+  const title = rest.replace(/\s+/g, " ").trim().replace(/(?:\s+(?:pour|de|le|à|a))+$/iu, "").trim();
+  return { title: due ? title : input.trim(), due };
+}
+
 export function parseQuickAdd(
   input: string,
   ctx: { today: DateKey; templates: Template[] },
@@ -68,35 +117,7 @@ export function parseQuickAdd(
     return m;
   };
 
-  // --- Date -----------------------------------------------------------------
-  let date = ctx.today;
-  if (take(re(`${L}apr[eè]s[\\s-]demain${R}`))) date = shiftDateKey(ctx.today, 2);
-  else if (take(re(`${L}demain${R}`))) date = shiftDateKey(ctx.today, 1);
-  else if (take(re(`${L}(?:aujourd'?hui|auj)${R}`))) date = ctx.today;
-  else {
-    const wd = take(re(`${L}(${Object.keys(WEEKDAYS).join("|")})(\\s+prochain)?${R}`));
-    if (wd) {
-      const target = WEEKDAYS[normalize(wd[1])];
-      let offset = (target - getDay(fromDateKey(ctx.today)) + 7) % 7;
-      if (offset === 0 && wd[2]) offset = 7;
-      date = shiftDateKey(ctx.today, offset);
-    } else {
-      const dm = take(re(`${L}(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?${R}`));
-      const le = dm ? null : take(re(`${L}le\\s+(\\d{1,2})${R}(?!\\s*(?:h|:|min|mn))`));
-      const base = fromDateKey(ctx.today);
-      if (dm) {
-        const year = dm[3] ? Number(dm[3].length === 2 ? `20${dm[3]}` : dm[3]) : base.getFullYear();
-        const d = new Date(year, Number(dm[2]) - 1, Number(dm[1]));
-        if (!Number.isNaN(d.getTime())) date = toDateKey(d);
-      } else if (le) {
-        const day = Number(le[1]);
-        if (day >= 1 && day <= 31) {
-          const d = day >= getDate(base) ? setDate(base, day) : setDate(addMonths(base, 1), day);
-          date = toDateKey(d);
-        }
-      }
-    }
-  }
+  const date = takeDate(take, ctx.today) ?? ctx.today;
 
   // --- Times ----------------------------------------------------------------
   let start: number | null = null;
