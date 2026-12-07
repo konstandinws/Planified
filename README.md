@@ -4,7 +4,9 @@ Calendrier et gestionnaire de tâches pour planifier sa journée en quelques sec
 
 ```bash
 npm run dev      # http://localhost:3000
-npm run build
+npm run build    # site statique dans out/
+npm run app      # build + ouvre l'application de bureau (Electron)
+npm run dist     # installeur Windows dans dist/
 ```
 
 ## Fonctionnalités
@@ -66,9 +68,29 @@ Une page épurée pour la journée, en trois blocs, puis le temps de travail de 
 | `Échap` | Dans un projet : retour à la liste des projets |
 | `Ctrl+Entrée` | Enregistrer dans l'éditeur |
 
+## Application Windows
+
+Planified s'installe comme une application de bureau (Electron). `next build` exporte le site statique dans `out/`, et `electron/main.js` l'affiche dans une fenêtre via l'adresse interne `app://planified`. Les données restent dans le localStorage de l'app (dans `%APPDATA%\Planified`) et sont conservées d'une mise à jour à l'autre. Elles sont séparées de celles du navigateur (`localhost:3000`).
+
+### Publier une mise à jour
+
+```bash
+npm version patch          # 0.1.0 → 0.1.1 : commit + tag v0.1.1 (minor / major aussi)
+git push --follow-tags
+```
+
+1. Le tag lance le workflow GitHub *Release* (`.github/workflows/release.yml`). Il construit l'installeur sur Windows et le dépose dans une **release brouillon** (environ 5 min, onglet *Actions*).
+2. Sur GitHub › *Releases*, ouvre le brouillon, écris les nouveautés puis clique sur **Publish release**.
+3. L'app installée vérifie les mises à jour au démarrage, puis toutes les 4 h. Elle télécharge la nouvelle version en arrière-plan, puis propose **Redémarrer et installer** en affichant les nouveautés. Avec *Plus tard*, la mise à jour s'installe à la fermeture.
+
+Le dépôt doit être **public** : l'app lit les releases sans compte GitHub. L'installeur n'est pas signé, donc au premier lancement Windows SmartScreen affiche un avertissement (*Informations complémentaires › Exécuter quand même*). Les mises à jour, elles, s'installent sans cet avertissement.
+
+Pour changer l'icône, ajoute une image carrée de 512×512 dans `build/icon.png`.
+
 ## Structure
 
 ```
+electron/       processus principal Electron (fenêtre, adresse app://, mises à jour)
 src/
   app/(app)/    routes : / (accueil), /calendrier, /taches, /projets, /routines, layout commun
   lib/          logique pure (types, heures, parseur, tâches, routines, mise en page des chevauchements)

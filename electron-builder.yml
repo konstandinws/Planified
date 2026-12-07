@@ -1,0 +1,24 @@
+# Windows installer + auto-updates from GitHub releases.
+# The web app is compiled by `next build` into out/; only that and electron/ are
+# packaged (React, Next… are devDependencies, already bundled into out/).
+appId: io.github.konstandinws.planified
+productName: Planified
+directories:
+  output: dist
+  buildResources: build # put a 512×512 icon.png here to replace Electron's icon
+files:
+  - electron/**/*
+  - out/**/*
+  - package.json
+win:
+  target: nsis
+nsis:
+  artifactName: Planified-Setup-${version}.${ext}
+  shortcutName: Planified
+# Where the installed app looks for updates, and where `npm run release` uploads.
+# The release is created as a draft: publishing it on GitHub ships the update.
+publish:
+  provider: github
+  owner: konstandinws
+  repo: Planified
+  releaseType: draft

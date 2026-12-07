@@ -1,0 +1,38 @@
+# Pushing a version tag (npm version patch && git push --follow-tags) builds the
+# Windows installer and attaches it to a draft GitHub release. Publishing that
+# draft on GitHub is what makes installed apps update.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check the tag matches package.json
+        shell: bash
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME ≠ $version dans package.json. Crée les tags avec « npm version »."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Build and upload to the draft release
+        run: npm run release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

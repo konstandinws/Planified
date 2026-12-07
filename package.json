@@ -1,30 +1,40 @@
 {
   "name": "planified",
+  "productName": "Planified",
   "version": "0.1.0",
   "private": true,
+  "description": "Planifie ta journée en quelques secondes.",
+  "author": "konstandinws",
+  "main": "electron/main.js",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "electron .",
+    "app": "next build && electron .",
+    "dist": "next build && electron-builder --win --publish never",
+    "release": "next build && electron-builder --win --publish always",
     "lint": "eslint"
   },
   "dependencies": {
-    "clsx": "^2.1.1",
-    "date-fns": "^4.4.0",
-    "lucide-react": "^1.88.0",
-    "next": "16.5.0",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "zustand": "^5.1.0"
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
+    "lucide-react": "^1.88.0",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "zustand": "^5.1.0"
   }
 }
