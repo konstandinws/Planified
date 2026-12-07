@@ -2,9 +2,10 @@
 
 import { Plus } from "lucide-react";
 import { EventIcon, ProgressRing } from "@/components/ui/primitives";
-import { progressOf, projectListId } from "@/lib/tasks";
+import { progressOf } from "@/lib/tasks";
 import { usePlanner } from "@/store/planner-store";
 import { useUI } from "@/store/ui-store";
+import { openProject } from "./project-nav";
 
 export function ProjectsOverview() {
   const projects = usePlanner((s) => s.projects);
@@ -27,7 +28,7 @@ export function ProjectsOverview() {
               key={p.id}
               type="button"
               data-color={p.color}
-              onClick={() => useUI.getState().setTaskList(projectListId(p.id))}
+              onClick={() => openProject(p.id)}
               className="group flex flex-col rounded-xl border border-line bg-surface p-4 text-left transition hover:border-[color-mix(in_oklab,var(--ev)_40%,var(--line))] hover:shadow-pop"
             >
               <div className="flex items-center gap-3">

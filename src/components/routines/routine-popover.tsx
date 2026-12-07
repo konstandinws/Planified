@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import { CalendarCog, Check, Flame, Pencil, X } from "lucide-react";
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { placeBeside } from "@/components/ui/place";
 import { EventIcon, IconButton } from "@/components/ui/primitives";
 import { useClock } from "@/hooks/use-clock";
 import { frequencyLabel, logOf, streakOf, weekCount } from "@/lib/routines";
@@ -13,7 +14,6 @@ import { useUI } from "@/store/ui-store";
 import { RoutineChecklist } from "./routine-checklist";
 
 const WIDTH = 288;
-const MARGIN = 8;
 
 interface Target {
   routineId: string;
@@ -31,26 +31,7 @@ const sameTarget = (a: Target | null | undefined, b: Target) =>
 export function openRoutinePopover(el: HTMLElement, target: Target, pinned: boolean) {
   clearTimeout(openTimer);
   clearTimeout(closeTimer);
-  const r = el.getBoundingClientRect();
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const fitsRight = r.right + MARGIN + WIDTH <= vw - MARGIN;
-  const fitsLeft = r.left - MARGIN - WIDTH >= MARGIN;
-  const lowerHalf = r.top > vh * 0.55;
-
-  let left: number;
-  let top: number | undefined;
-  let bottom: number | undefined;
-  if (fitsRight || fitsLeft) {
-    left = fitsRight ? r.right + MARGIN : r.left - MARGIN - WIDTH;
-    if (lowerHalf) bottom = Math.max(MARGIN, vh - r.bottom);
-    else top = Math.max(MARGIN, r.top);
-  } else {
-    left = Math.min(Math.max(MARGIN, r.left), vw - WIDTH - MARGIN);
-    if (lowerHalf) bottom = vh - r.top + MARGIN;
-    else top = r.bottom + MARGIN;
-  }
-  useUI.getState().setRoutinePopover({ ...target, left, top, bottom, pinned });
+  useUI.getState().setRoutinePopover({ ...target, ...placeBeside(el, WIDTH), pinned });
 }
 
 export function closeRoutinePopover() {

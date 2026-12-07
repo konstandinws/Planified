@@ -67,6 +67,13 @@ export interface Project {
   createdAt: number;
 }
 
+/** A dated remark on a task: progress, a blocker, a link found along the way. */
+export interface TaskComment {
+  id: string;
+  text: string;
+  createdAt: number;
+}
+
 /** A to-do. Without projectId it lives in the inbox ("À faire"); with one it's a project's sub-task. */
 export interface Task {
   id: string;
@@ -74,7 +81,10 @@ export interface Task {
   done: boolean;
   projectId?: string;
   due?: DateKey;
+  /** Description, shown under the task on the calendar. */
   notes?: string;
+  /** Oldest first. */
+  comments?: TaskComment[];
   createdAt: number;
   completedAt?: number;
 }
@@ -114,8 +124,11 @@ export interface RoutineLog {
   done: boolean;
 }
 
-/** What the Tasks screen shows. */
-export type TaskListId = "inbox" | "today" | "projects" | `project:${string}`;
+/** A list of tasks: inbox, today, or one project's sub-tasks. */
+export type TaskListId = "inbox" | "today" | `project:${string}`;
+
+/** The lists of the Tasks section (projects have their own section). */
+export type TasksView = "inbox" | "today";
 
 export type ViewMode = "day" | "week";
 

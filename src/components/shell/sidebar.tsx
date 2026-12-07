@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar";
 import { CalendarSidebar } from "@/components/planner/calendar-sidebar";
+import { ProjectsSidebar } from "@/components/projects/projects-sidebar";
 import { RoutinesSidebar } from "@/components/routines/routines-sidebar";
 import { TasksSidebar } from "@/components/tasks/tasks-sidebar";
 import { Kbd } from "@/components/ui/primitives";
@@ -16,7 +17,8 @@ import { SECTIONS, sectionOf } from "./nav";
 /** App sidebar: brand, section switcher, then the current section's own content. */
 export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
   const section = sectionOf(usePathname());
-  const openTasks = usePlanner((s) => s.tasks.filter((t) => !t.done).length);
+  // Project sub-tasks are counted in Projets, not here.
+  const openTasks = usePlanner((s) => s.tasks.filter((t) => !t.done && !t.projectId).length);
   const close = inDrawer ? () => useUI.getState().setSidebarOpen(false) : undefined;
 
   return (
@@ -61,6 +63,7 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
         {section === "dashboard" && <DashboardSidebar onNavigate={close} />}
         {section === "calendar" && <CalendarSidebar onNavigate={close} withDayPanel={inDrawer} />}
         {section === "tasks" && <TasksSidebar onNavigate={close} />}
+        {section === "projects" && <ProjectsSidebar onNavigate={close} />}
         {section === "routines" && <RoutinesSidebar />}
       </div>
     </div>

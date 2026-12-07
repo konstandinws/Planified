@@ -1,12 +1,13 @@
 "use client";
 
 import { Trash2, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ColorPicker, IconButton, IconPicker, Modal } from "@/components/ui/primitives";
-import { projectListId } from "@/lib/tasks";
 import type { Project } from "@/lib/types";
 import { usePlanner } from "@/store/planner-store";
 import { useUI } from "@/store/ui-store";
+import { openProject, PROJECTS_HREF, projectHref } from "./project-nav";
 
 export function ProjectEditor() {
   const state = useUI((s) => s.projectEditor);
@@ -31,6 +32,8 @@ function ProjectForm({ initial, onClose }: { initial?: Project; onClose: () => v
       : { title: "", color: "violet", icon: "target", notes: "" },
   );
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+  const router = useRouter();
+  const onProjects = usePathname().startsWith(PROJECTS_HREF);
 
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -42,7 +45,8 @@ function ProjectForm({ initial, onClose }: { initial?: Project; onClose: () => v
       store.updateProject(initial.id, data);
     } else {
       const project = store.addProject(data);
-      useUI.getState().setTaskList(projectListId(project.id));
+      if (onProjects) openProject(project.id);
+      else router.push(projectHref(project.id));
     }
     onClose();
   };
@@ -51,6 +55,7 @@ function ProjectForm({ initial, onClose }: { initial?: Project; onClose: () => v
     if (!initial) return;
     const { removeProject, restoreProject } = usePlanner.getState();
     const snapshot = removeProject(initial.id);
+    if (useUI.getState().openProjectId === initial.id) openProject(null);
     if (snapshot) {
       const n = snapshot.tasks.length;
       useUI

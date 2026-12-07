@@ -17,10 +17,11 @@ import { findFreeSlot, formatClock, formatDuration, formatLongDate, MINUTES_IN_D
 import type { DateKey } from "@/lib/types";
 import { usePlanner } from "@/store/planner-store";
 import { isModalOpen, useUI } from "@/store/ui-store";
+import { WorkStats } from "./work-stats";
 
 const MAX_TASKS = 5;
 
-/** Home: today's plan, today's routines and a few tasks. Nothing else. */
+/** Home: today's plan, today's routines, a few tasks, then the week's work time. */
 export function DashboardPage() {
   const { today, nowMinutes } = useClock();
   const events = usePlanner((s) => s.events);
@@ -107,6 +108,10 @@ export function DashboardPage() {
                 <FewTasks tasks={openTasks} today={today} nowMinutes={nowMinutes} />
               </Section>
             </div>
+          </div>
+
+          <div className="mt-12 lg:mt-14">
+            <WorkStats today={today} nowMinutes={nowMinutes} />
           </div>
         </div>
       </div>

@@ -6,7 +6,7 @@ import type {
   IconKey,
   Project,
   Routine,
-  TaskListId,
+  TasksView,
   Template,
 } from "@/lib/types";
 
@@ -34,6 +34,14 @@ export interface RoutinePopoverState {
   bottom?: number;
   /** Opened by click/tap: stays until dismissed. Hover popovers close on leave. */
   pinned: boolean;
+}
+
+/** Read-only preview of a scheduled task (project, description…), shown while hovering its block. */
+export interface TaskPeekState {
+  eventId: string;
+  left: number;
+  top?: number;
+  bottom?: number;
 }
 
 /** Something dragged from the sidebar onto the calendar: an activity or a task. */
@@ -65,7 +73,10 @@ interface UIState {
   projectEditor: ProjectEditorState;
   routineEditor: RoutineEditorState;
   routinePopover: RoutinePopoverState | null;
-  taskList: TaskListId;
+  taskPeek: TaskPeekState | null;
+  taskList: TasksView;
+  /** Project open in the Projects section (null = all projects). */
+  openProjectId: string | null;
   /** Item being dragged onto the calendar (HTML5 DnD can't read data during dragover). */
   dragItem: DragItem | null;
   /** Which list the calendar sidebar shows. */
@@ -84,7 +95,9 @@ interface UIState {
   setProjectEditor: (s: ProjectEditorState) => void;
   setRoutineEditor: (s: RoutineEditorState) => void;
   setRoutinePopover: (s: RoutinePopoverState | null) => void;
-  setTaskList: (list: TaskListId) => void;
+  setTaskPeek: (s: TaskPeekState | null) => void;
+  setTaskList: (list: TasksView) => void;
+  setOpenProjectId: (id: string | null) => void;
   setDragItem: (item: DragItem | null) => void;
   setCalendarPanel: (panel: CalendarPanel) => void;
   flash: (id: string) => void;
@@ -106,7 +119,9 @@ export const useUI = create<UIState>()((set, get) => ({
   projectEditor: null,
   routineEditor: null,
   routinePopover: null,
+  taskPeek: null,
   taskList: "inbox",
+  openProjectId: null,
   dragItem: null,
   calendarPanel: "activities",
   flashId: null,
@@ -122,7 +137,9 @@ export const useUI = create<UIState>()((set, get) => ({
   setProjectEditor: (projectEditor) => set({ projectEditor }),
   setRoutineEditor: (routineEditor) => set({ routineEditor, routinePopover: null }),
   setRoutinePopover: (routinePopover) => set({ routinePopover }),
+  setTaskPeek: (taskPeek) => set({ taskPeek }),
   setTaskList: (taskList) => set({ taskList }),
+  setOpenProjectId: (openProjectId) => set({ openProjectId }),
   setDragItem: (dragItem) => set({ dragItem }),
   setCalendarPanel: (calendarPanel) => set({ calendarPanel }),
   flash: (id) => {

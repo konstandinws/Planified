@@ -18,11 +18,12 @@ import {
   toggleRoutinePopover,
 } from "@/components/routines/routine-popover";
 import { routineDragItem } from "@/components/routines/routine-actions";
+import { taskPeekProps } from "./task-peek";
 import { CheckCircle, EventIcon } from "@/components/ui/primitives";
 import { layoutDay } from "@/lib/layout";
 import { isVirtualId, logOf, routineEntries, virtualId, type RoutineEntry } from "@/lib/routines";
 import { clamp, formatClock, fromDateKey, MINUTES_IN_DAY, snap, SNAP } from "@/lib/time";
-import type { ColorKey, DateKey, PlanEvent, Routine } from "@/lib/types";
+import type { ColorKey, DateKey, PlanEvent, Project, Routine, Task } from "@/lib/types";
 import { usePlanner } from "@/store/planner-store";
 import { useUI } from "@/store/ui-store";
 
@@ -58,6 +59,8 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
   const events = usePlanner((s) => s.events);
   const routines = usePlanner((s) => s.routines);
   const routineLogs = usePlanner((s) => s.routineLogs);
+  const tasks = usePlanner((s) => s.tasks);
+  const projects = usePlanner((s) => s.projects);
   const updateEvent = usePlanner((s) => s.updateEvent);
   const addEvent = usePlanner((s) => s.addEvent);
   const setView = usePlanner((s) => s.setView);
@@ -242,6 +245,8 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
     [dates, routines, routineLogs, events, today],
   );
   const routineById = useMemo(() => new Map(routines.map((r) => [r.id, r])), [routines]);
+  const taskById = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+  const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
 
   // Events as displayed: stored events + automatic routine occurrences,
   // with a dragged event following the pointer.
@@ -421,11 +426,14 @@ export function TimeGrid({ dates, today, nowMinutes, selectedDate }: TimeGridPro
             >
               {layoutDay(dayEvents).map(({ item, lane, lanes }) => {
                 const routine = item.routineId ? routineById.get(item.routineId) : undefined;
+                const task = item.taskId ? taskById.get(item.taskId) : undefined;
                 return (
                   <EventCard
                     key={item.id}
                     event={item}
                     routine={routine}
+                    task={task}
+                    project={task?.projectId ? projectById.get(task.projectId) : undefined}
                     checked={routine ? logOf(routineLogs, routine.id, item.date).checked : undefined}
                     lane={lane}
                     lanes={lanes}
@@ -577,6 +585,8 @@ function DayColumn({
 function EventCard({
   event,
   routine,
+  task,
+  project,
   checked,
   lane,
   lanes,
@@ -589,6 +599,9 @@ function EventCard({
 }: {
   event: PlanEvent;
   routine?: Routine;
+  /** Task this event schedules: the card then reads project, task, description. */
+  task?: Task;
+  project?: Project;
   checked?: string[];
   lane: number;
   lanes: number;
@@ -610,6 +623,15 @@ function EventCard({
   // Room left for steps under the title and time, at ~16px per line.
   const stepRows = routine && !compact ? Math.max(0, Math.floor((height - 38) / 16)) : 0;
   const stepsDone = checked?.length ?? 0;
+  // Task blocks: project line (14px), title (15px per line), description at the bottom (14px per line).
+  // Short blocks put project and title on one line so the description still gets one.
+  const projectLabel = project?.title ?? "À faire";
+  const description = task ? event.notes || task.notes : undefined;
+  const stacked = height >= 52;
+  const titleLines = height >= 80 ? 2 : 1;
+  const descRows = description
+    ? Math.max(0, Math.floor((height - 4 - (stacked ? 14 : 0) - titleLines * 15 - 3) / 14))
+    : 0;
 
   return (
     <div
@@ -617,10 +639,11 @@ function EventCard({
       data-event-id={event.id}
       role="button"
       tabIndex={0}
-      aria-label={`${event.title}, ${formatClock(event.start)} à ${formatClock(event.end)}`}
+      aria-label={`${task ? `${projectLabel} · ` : ""}${event.title}, ${formatClock(event.start)} à ${formatClock(event.end)}`}
       {...anchor}
+      {...(task && !virtual ? taskPeekProps(event.id) : {})}
       className={clsx(
-        "ev-card group absolute overflow-hidden rounded-md pr-1.5 pl-2.5 text-[12px] leading-tight outline-none select-none focus-visible:ring-2 focus-visible:ring-[var(--ev)]",
+        "ev-card group @container absolute overflow-hidden rounded-md pr-1.5 pl-2.5 text-[12px] leading-tight outline-none select-none focus-visible:ring-2 focus-visible:ring-[var(--ev)]",
         compact ? "flex items-center" : "pt-1",
         active ? "z-20 cursor-grabbing shadow-pop" : "cursor-pointer hover:z-10",
         event.done && !active && "opacity-55",
@@ -654,6 +677,7 @@ function EventCard({
         <div className="flex min-w-0 items-center gap-1.5">
           <EventIcon icon={event.icon} className="size-3 shrink-0" />
           <span className={clsx("truncate font-medium", event.done && "line-through")}>{event.title}</span>
+          {task && <span className="min-w-0 shrink-[3] truncate opacity-60">{projectLabel}</span>}
           {routine && routine.steps.length > 0 && (
             <span className="shrink-0 font-mono text-[10.5px] tabular-nums opacity-70">
               {stepsDone}/{routine.steps.length}
@@ -662,6 +686,43 @@ function EventCard({
           <span className="shrink-0 font-mono text-[10.5px] tabular-nums opacity-70">
             {formatClock(event.start)}
           </span>
+        </div>
+      ) : task ? (
+        <div className="flex h-full min-w-0 flex-col">
+          {stacked ? (
+            <>
+              <span className="flex min-w-0 items-center gap-1 pr-4 text-[10.5px] leading-[14px] opacity-75">
+                <EventIcon icon={event.icon} className="size-2.5 shrink-0" />
+                <span className="truncate font-medium">{projectLabel}</span>
+                <span className="hidden shrink-0 font-mono tabular-nums @min-[9rem]:inline">
+                  · {formatClock(event.start)} – {formatClock(event.end)}
+                </span>
+              </span>
+              <span
+                className={clsx(
+                  "font-medium leading-[15px]",
+                  titleLines === 2 ? "line-clamp-2" : "line-clamp-1",
+                  event.done && "line-through",
+                )}
+              >
+                {event.title}
+              </span>
+            </>
+          ) : (
+            <span className="flex min-w-0 items-center gap-1.5 pr-4 leading-[15px]">
+              <EventIcon icon={event.icon} className="size-3 shrink-0" />
+              <span className={clsx("truncate font-medium", event.done && "line-through")}>{event.title}</span>
+              <span className="min-w-0 shrink-[3] truncate text-[10.5px] opacity-70">{projectLabel}</span>
+            </span>
+          )}
+          {descRows > 0 && (
+            <span
+              className="mt-auto mb-[3px] line-clamp-1 text-[11px] leading-[14px] whitespace-pre-line opacity-65"
+              style={{ WebkitLineClamp: descRows }}
+            >
+              {description}
+            </span>
+          )}
         </div>
       ) : (
         <div className="flex min-w-0 flex-col gap-0.5">

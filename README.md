@@ -9,15 +9,16 @@ npm run build
 
 ## Fonctionnalités
 
-Quatre sections, accessibles depuis la barre latérale (ou les onglets en bas sur mobile) : **Accueil** (`/`), **Calendrier** (`/calendrier`), **Tâches** (`/taches`) et **Routines** (`/routines`).
+Cinq sections, accessibles depuis la barre latérale (ou les onglets en bas sur mobile) : **Accueil** (`/`), **Calendrier** (`/calendrier`), **Tâches** (`/taches`), **Projets** (`/projets`) et **Routines** (`/routines`).
 
 ### Accueil
 
-Une page épurée pour la journée, en trois blocs :
+Une page épurée pour la journée, en trois blocs, puis le temps de travail de la semaine :
 
 - *Aujourd'hui* : le programme du jour dans l'ordre (événements et routines à heure fixe). Ce qui est en cours est mis en avant, ce qui est passé s'estompe. `+` planifie quelque chose au prochain créneau libre.
 - *Routines* : les routines du jour à cocher, avec leurs sous-tâches au survol.
 - *À faire* : les 5 tâches les plus urgentes (en retard, du jour, puis par échéance) et un champ pour en ajouter une.
+- *Temps de travail* : le temps passé sur les tâches, c'est-à-dire les blocs du calendrier liés à une tâche, semaine par semaine (`‹` `›`). Chaque bloc est **accompli** (coché), **manqué** (passé sans être coché) ou **à venir**. Totaux de la semaine et moyenne par jour, une colonne par jour (survol = détail, clic = ouvre le jour dans le calendrier) et le temps par tâche (clic = ouvre la tâche).
 
 ### Calendrier
 
@@ -25,15 +26,21 @@ Une page épurée pour la journée, en trois blocs :
   Une heure seule inférieure à 5h est lue comme une durée (`Sieste 1h`) ; écris `à 1h` pour 01:00.
 - **Activités** (Sport, Étudier, Focus…) : clic pour placer au prochain créneau libre, ou glisser sur la grille. Modifiables et personnalisables.
 - **Grille horaire** jour / semaine : clic ou cliquer-glisser pour créer, glisser pour déplacer (y compris d'un jour à l'autre en semaine), poignée en bas pour redimensionner.
-- **Tâches dans le calendrier** : l'onglet *Tâches* de la barre latérale liste les tâches ouvertes et les sous-tâches de chaque projet. Glisse-les sur la grille, ou clique pour les placer au prochain créneau libre du jour affiché (1h par défaut, redimensionnable).
-- **Programme du jour** : progression, cases à cocher, notes du jour.
+- **Tâches dans le calendrier** : l'onglet *Tâches* de la barre latérale liste les tâches ouvertes et les sous-tâches de chaque projet. Glisse-les sur la grille, ou clique pour les placer au prochain créneau libre du jour affiché (1h par défaut, redimensionnable). Le bloc affiche le projet (et l'heure si la place le permet), la tâche, puis sa description en bas ; des notes propres à la séance la remplacent. **Au survol**, un aperçu montre la description complète et le dernier commentaire.
+- **Programme du jour** : progression, cases à cocher (avec le projet et la description sous chaque tâche), notes du jour.
 
 ### Tâches
 
 - **À faire** : tâches sans projet. **Aujourd'hui** : tâches à rendre aujourd'hui et en retard, tous projets confondus.
-- **Projets** découpés en sous-tâches, avec barre de progression. Vue d'ensemble en cartes.
 - Saisie avec date en langage naturel : `Rendre le rapport vendredi`, `Appeler le garage demain`, `Réviser pour le 15`.
+- Chaque tâche a une **description** (affichée dans le calendrier) et des **commentaires** optionnels, datés : Entrée pour ajouter, Maj+Entrée pour aller à la ligne.
 - **Planifier** une tâche ouvre l'éditeur d'événement pré-rempli. L'événement reste lié : cocher l'un coche l'autre.
+
+### Projets
+
+- Projets découpés en sous-tâches, avec barre de progression. Vue d'ensemble en cartes, et la liste des projets dans la barre latérale.
+- Dans un projet, `‹ Projets` (ou Échap, ou le bouton retour du navigateur / du téléphone) ramène à la vue d'ensemble : chaque projet a sa propre adresse (`/projets?id=…`).
+- Les sous-tâches fonctionnent comme les autres tâches (échéance, description, commentaires, planification) et apparaissent aussi dans *Tâches › Aujourd'hui*.
 
 ### Routines
 
@@ -51,22 +58,23 @@ Une page épurée pour la journée, en trois blocs :
 
 | Touche | Action |
 | --- | --- |
-| `1` / `2` / `3` / `4` | Accueil / Calendrier / Tâches / Routines |
+| `1` … `5` | Accueil / Calendrier / Tâches / Projets / Routines |
 | `/` ou `N` | Saisie rapide (ou nouvelle tâche) |
 | `←` `→` | Jour / semaine précédent·e ou suivant·e |
 | `T` | Aujourd'hui |
 | `D` / `W` | Vue jour / semaine |
+| `Échap` | Dans un projet : retour à la liste des projets |
 | `Ctrl+Entrée` | Enregistrer dans l'éditeur |
 
 ## Structure
 
 ```
 src/
-  app/(app)/    routes : / (accueil), /calendrier, /taches, /routines, layout commun
+  app/(app)/    routes : / (accueil), /calendrier, /taches, /projets, /routines, layout commun
   lib/          logique pure (types, heures, parseur, tâches, routines, mise en page des chevauchements)
   store/        état Zustand (données persistées + état d'interface)
   hooks/        horloge partagée, détection d'hydratation
-  components/   interface (shell/*, dashboard/*, planner/*, tasks/*, routines/*, ui/primitives)
+  components/   interface (shell/*, dashboard/*, planner/*, tasks/*, projects/*, routines/*, ui/*)
 ```
 
 `lib/` et `store/` ne dépendent pas du DOM : ils sont réutilisables tels quels dans une app React Native (Expo), en remplaçant `localStorage` par `AsyncStorage` dans `store/planner-store.ts`.

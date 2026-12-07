@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowRight, Check, ListChecks, Repeat, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, CornerDownLeft, ListChecks, MessageSquare, Repeat, Trash2, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ColorPicker, EventIcon, IconButton, Kbd, Modal } from "@/components/ui/primitives";
@@ -61,6 +61,9 @@ function EditorForm({
   const routines = usePlanner((s) => s.routines);
   const linkedTask = usePlanner((s) =>
     initial.taskId ? s.tasks.find((t) => t.id === initial.taskId) : undefined,
+  );
+  const linkedProject = usePlanner((s) =>
+    linkedTask?.projectId ? s.projects.find((p) => p.id === linkedTask.projectId) : undefined,
   );
   const { addEvent, updateEvent, removeEvent, restoreEvent } = usePlanner.getState();
   const { today } = useClock();
@@ -133,12 +136,37 @@ function EditorForm({
       </div>
 
       {linkedTask && (
-        <p className="mt-1.5 flex items-center gap-1.5 px-5 pl-[2.6rem] text-xs text-muted">
-          <ListChecks className="size-3.5 shrink-0" />
-          <span className="truncate">
-            Tâche liée — la cocher ici la coche aussi dans Tâches
-          </span>
-        </p>
+        <div className="mt-1.5 px-5 pl-[2.6rem] text-xs text-muted">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <ListChecks className="size-3.5 shrink-0" />
+            <span className="truncate">
+              {linkedProject ? `${linkedProject.title} › ` : ""}
+              {linkedTask.title}
+            </span>
+            {existing && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  useUI.getState().setTaskEditor(linkedTask.id);
+                }}
+                className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 font-medium text-muted transition hover:bg-subtle hover:text-fg"
+              >
+                Ouvrir la tâche
+                {!!linkedTask.comments?.length && (
+                  <span className="inline-flex items-center gap-0.5 font-normal text-faint tabular-nums">
+                    <MessageSquare className="size-3" />
+                    {linkedTask.comments.length}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+          {linkedTask.notes && (
+            <p className="mt-1 line-clamp-6 whitespace-pre-line text-faint">{linkedTask.notes}</p>
+          )}
+          <p className="mt-1 text-faint">La cocher ici la coche aussi dans Tâches.</p>
+        </div>
       )}
 
       {linkedRoutine && (
@@ -267,7 +295,11 @@ function EditorForm({
           <textarea
             value={form.notes}
             onChange={(e) => set({ notes: e.target.value })}
-            placeholder="Détails, liens, objectifs…"
+            placeholder={
+              linkedTask
+                ? "Notes de cette séance (sinon le calendrier affiche la description de la tâche)"
+                : "Détails, liens, objectifs…"
+            }
             rows={3}
             className="input w-full resize-none py-2 leading-relaxed"
           />
@@ -306,7 +338,9 @@ function EditorForm({
             className="inline-flex items-center gap-2 rounded-lg bg-fg px-3 py-1.5 text-[13px] font-medium text-bg transition hover:opacity-90"
           >
             {existing ? "Enregistrer" : "Créer"}
-            <Kbd className="hidden border-transparent bg-white/15 text-current sm:inline-flex">↵</Kbd>
+            <Kbd className="hidden border-transparent bg-bg/15 text-current sm:inline-flex">
+              <CornerDownLeft className="size-3" aria-label="Entrée" />
+            </Kbd>
           </button>
         </div>
       </div>

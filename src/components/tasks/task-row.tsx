@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { CalendarClock, CalendarPlus, Flag, StickyNote, Trash2 } from "lucide-react";
+import { CalendarClock, CalendarPlus, Flag, MessageSquare, StickyNote, Trash2 } from "lucide-react";
 import { CheckCircle, EventIcon, IconButton } from "@/components/ui/primitives";
 import { dueLabel, scheduleLabel, type DueTone } from "@/lib/tasks";
 import type { DateKey, Project, Task } from "@/lib/types";
@@ -34,7 +34,8 @@ export function TaskRow({
   const scheduled = usePlanner((s) => (task.done ? null : scheduleLabel(s.events, task.id, today)));
   const due = task.due && !task.done ? dueLabel(task.due, today) : null;
 
-  const hasMeta = due || scheduled || (showProject && project) || task.notes;
+  const comments = task.comments?.length ?? 0;
+  const hasMeta = due || scheduled || (showProject && project) || task.notes || comments > 0;
 
   return (
     <li
@@ -89,6 +90,15 @@ export function TaskRow({
               <span className="inline-flex min-w-0 items-center gap-1 text-faint">
                 <StickyNote className="size-3 shrink-0" />
                 <span className="max-w-[16rem] truncate">{task.notes}</span>
+              </span>
+            )}
+            {comments > 0 && (
+              <span
+                className="inline-flex items-center gap-1 text-faint tabular-nums"
+                title={`${comments} commentaire${comments > 1 ? "s" : ""}`}
+              >
+                <MessageSquare className="size-3" />
+                {comments}
               </span>
             )}
           </span>

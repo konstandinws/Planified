@@ -5,10 +5,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { EventEditor } from "@/components/planner/event-editor";
+import { TaskPeek } from "@/components/planner/task-peek";
 import { TemplateEditor } from "@/components/planner/template-editor";
 import { RoutineEditor } from "@/components/routines/routine-editor";
 import { RoutinePopover } from "@/components/routines/routine-popover";
-import { ProjectEditor } from "@/components/tasks/project-editor";
+import { ProjectEditor } from "@/components/projects/project-editor";
 import { TaskEditor } from "@/components/tasks/task-editor";
 import { useHydrated, useNow } from "@/hooks/use-clock";
 import { isModalOpen, useUI } from "@/store/ui-store";
@@ -62,6 +63,7 @@ function Shell({ children }: { children: ReactNode }) {
       <ProjectEditor />
       <RoutineEditor />
       <RoutinePopover />
+      <TaskPeek />
       <Toaster />
     </div>
   );
@@ -75,7 +77,7 @@ function MobileTabs() {
       aria-label="Sections"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
-      <div className="mx-auto grid h-14 max-w-lg grid-cols-4">
+      <div className="mx-auto grid h-14 max-w-lg grid-cols-5">
         {SECTIONS.map(({ id, href, label, icon: Icon }) => (
           <Link
             key={id}
@@ -95,7 +97,7 @@ function MobileTabs() {
   );
 }
 
-/** "1" → Accueil, "2" → Calendrier, "3" → Tâches, "4" → Routines. */
+/** "1" Accueil, "2" Calendrier, "3" Tâches, "4" Projets, "5" Routines. */
 function useSectionShortcuts() {
   const router = useRouter();
   useEffect(() => {

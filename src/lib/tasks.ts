@@ -54,9 +54,18 @@ export function scheduleLabel(events: PlanEvent[], taskId: string, today: DateKe
   return next ? `${formatRelativeDay(next.date, today)} ${formatClock(next.start)}` : null;
 }
 
+/** "Aujourd'hui à 14:30", "Hier à 09:05", "3 déc. à 18:00". */
+export function commentDate(timestamp: number, today: DateKey): string {
+  const d = new Date(timestamp);
+  const day = format(d, "yyyy-MM-dd");
+  const time = format(d, "HH:mm");
+  if (day === today) return `Aujourd'hui à ${time}`;
+  if (day === shiftDateKey(today, -1)) return `Hier à ${time}`;
+  return `${format(d, "d MMM", { locale: fr }).replace(/\./g, "")} à ${time}`;
+}
+
 export const listTitle = (list: TaskListId, projects: Project[]) => {
   if (list === "inbox") return "À faire";
   if (list === "today") return "Aujourd'hui";
-  if (list === "projects") return "Projets";
   return projects.find((p) => p.id === projectIdOf(list))?.title ?? "Projet";
 };

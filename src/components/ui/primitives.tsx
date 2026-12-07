@@ -56,10 +56,13 @@ export function EventIcon({ icon, className }: { icon?: IconKey; className?: str
 }
 
 export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
+  // A "hidden" passed in (e.g. "hidden sm:inline-flex") must not lose to the default display.
+  const hidden = className?.split(/\s+/).includes("hidden");
   return (
     <kbd
       className={clsx(
-        "inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-line bg-subtle px-1 font-mono text-[10px] font-medium text-muted",
+        !hidden && "inline-flex",
+        "h-5 min-w-5 items-center justify-center rounded-md border border-line bg-subtle px-1 font-mono text-[10px] font-medium text-muted",
         className,
       )}
     >
@@ -243,6 +246,49 @@ export function SidebarHeading({ children, action }: { children: ReactNode; acti
       <h2 className="text-[11px] font-medium tracking-wide text-faint uppercase">{children}</h2>
       {action}
     </div>
+  );
+}
+
+/** A list entry in a section's sidebar ("À faire", "Tous les projets"…). */
+export function SidebarItem({
+  icon: Icon,
+  active,
+  onClick,
+  count,
+  alert,
+  children,
+}: {
+  icon: LucideIcon;
+  active: boolean;
+  onClick: () => void;
+  count?: number;
+  alert?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className={clsx(
+          "flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] transition",
+          active ? "bg-subtle font-medium text-fg" : "text-muted hover:bg-subtle/70 hover:text-fg",
+        )}
+      >
+        <Icon className={clsx("size-4 shrink-0", active && "text-accent")} strokeWidth={2} />
+        <span className="flex-1 truncate">{children}</span>
+        {!!count && (
+          <span
+            className={clsx(
+              "font-mono text-[11px] tabular-nums",
+              alert ? "rounded-full bg-now/12 px-1.5 text-now" : "text-faint",
+            )}
+          >
+            {count}
+          </span>
+        )}
+      </button>
+    </li>
   );
 }
 

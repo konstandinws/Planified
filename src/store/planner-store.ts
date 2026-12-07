@@ -9,6 +9,7 @@ import type {
   Routine,
   RoutineLog,
   Task,
+  TaskComment,
   Template,
   ViewMode,
 } from "@/lib/types";
@@ -64,6 +65,9 @@ interface PlannerState {
   toggleTask: (id: string) => void;
   removeTask: (id: string) => void;
   restoreTask: (task: Task) => void;
+  addTaskComment: (taskId: string, text: string) => void;
+  removeTaskComment: (taskId: string, commentId: string) => void;
+  restoreTaskComment: (taskId: string, comment: TaskComment) => void;
 
   addProject: (p: Omit<Project, "id" | "createdAt">) => Project;
   updateProject: (id: string, patch: Partial<Omit<Project, "id" | "createdAt">>) => void;
@@ -98,6 +102,14 @@ function syncDone(
     tasks: s.tasks.map((t) => (t.id === taskId ? withDone(t, done) : t)),
     events: s.events.map((e) => (e.taskId === taskId && e.done !== done ? { ...e, done } : e)),
   };
+}
+
+function editComments(tasks: Task[], taskId: string, edit: (c: TaskComment[]) => TaskComment[]): Task[] {
+  return tasks.map((t) => {
+    if (t.id !== taskId) return t;
+    const comments = edit(t.comments ?? []);
+    return { ...t, comments: comments.length ? comments : undefined };
+  });
 }
 
 type LogState = Pick<PlannerState, "routines" | "routineLogs" | "events">;
@@ -190,6 +202,18 @@ export const usePlanner = create<PlannerState>()(
         })),
       restoreTask: (task) =>
         set((s) => ({ tasks: [...s.tasks.filter((t) => t.id !== task.id), task] })),
+      addTaskComment: (taskId, text) =>
+        set((s) => ({
+          tasks: editComments(s.tasks, taskId, (c) => [...c, { id: uid(), text, createdAt: Date.now() }]),
+        })),
+      removeTaskComment: (taskId, commentId) =>
+        set((s) => ({ tasks: editComments(s.tasks, taskId, (c) => c.filter((x) => x.id !== commentId)) })),
+      restoreTaskComment: (taskId, comment) =>
+        set((s) => ({
+          tasks: editComments(s.tasks, taskId, (c) =>
+            [...c.filter((x) => x.id !== comment.id), comment].sort((a, b) => a.createdAt - b.createdAt),
+          ),
+        })),
 
       // --- Projects -------------------------------------------------------------
       addProject: (p) => {

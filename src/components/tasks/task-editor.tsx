@@ -1,13 +1,13 @@
 "use client";
 
 import clsx from "clsx";
-import { CalendarPlus, Inbox, Trash2, X } from "lucide-react";
+import { CalendarPlus, CornerDownLeft, Inbox, Trash2, X } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { CheckCircle, EventIcon, IconButton, Kbd, Modal } from "@/components/ui/primitives";
 import { useClock } from "@/hooks/use-clock";
-import { dueLabel } from "@/lib/tasks";
+import { commentDate, dueLabel } from "@/lib/tasks";
 import { shiftDateKey } from "@/lib/time";
-import type { Task } from "@/lib/types";
+import type { DateKey, Task, TaskComment } from "@/lib/types";
 import { usePlanner } from "@/store/planner-store";
 import { useUI } from "@/store/ui-store";
 import { deleteTask, planTask } from "./task-actions";
@@ -35,8 +35,18 @@ function TaskForm({ task, onClose }: { task: Task; onClose: () => void }) {
   });
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const project = projects.find((p) => p.id === form.projectId);
+  const [comment, setComment] = useState("");
+
+  const addComment = () => {
+    const text = comment.trim();
+    if (!text) return;
+    usePlanner.getState().addTaskComment(task.id, text);
+    setComment("");
+  };
 
   const commit = () => {
+    // A comment typed but not added yet is kept rather than lost.
+    addComment();
     usePlanner.getState().updateTask(task.id, {
       title: form.title.trim() || task.title,
       notes: form.notes.trim() || undefined,
@@ -129,13 +139,24 @@ function TaskForm({ task, onClose }: { task: Task; onClose: () => void }) {
           </div>
         </Field>
 
-        <Field label="Notes">
+        <Field label="Description">
           <textarea
             value={form.notes}
             onChange={(e) => set({ notes: e.target.value })}
-            placeholder="Détails, liens, étapes…"
-            rows={4}
+            placeholder="Détails, liens, étapes… Affichée sous la tâche dans le calendrier."
+            rows={3}
             className="input w-full resize-none py-2 leading-relaxed"
+          />
+        </Field>
+
+        <Field label={task.comments?.length ? `Commentaires · ${task.comments.length}` : "Commentaires"}>
+          <Comments
+            taskId={task.id}
+            comments={task.comments ?? []}
+            today={today}
+            draft={comment}
+            onDraft={setComment}
+            onAdd={addComment}
           />
         </Field>
       </div>
@@ -178,11 +199,84 @@ function TaskForm({ task, onClose }: { task: Task; onClose: () => void }) {
             className="inline-flex items-center gap-2 rounded-lg bg-fg px-3 py-1.5 text-[13px] font-medium text-bg transition hover:opacity-90"
           >
             Enregistrer
-            <Kbd className="hidden border-transparent bg-white/15 text-current sm:inline-flex">↵</Kbd>
+            <Kbd className="hidden border-transparent bg-bg/15 text-current sm:inline-flex">
+              <CornerDownLeft className="size-3" aria-label="Entrée" />
+            </Kbd>
           </button>
         </div>
       </div>
     </form>
+  );
+}
+
+/** Optional, dated remarks. Added and removed right away, independently of "Enregistrer". */
+function Comments({
+  taskId,
+  comments,
+  today,
+  draft,
+  onDraft,
+  onAdd,
+}: {
+  taskId: string;
+  comments: TaskComment[];
+  today: DateKey;
+  draft: string;
+  onDraft: (text: string) => void;
+  onAdd: () => void;
+}) {
+  const remove = (c: TaskComment) => {
+    const store = usePlanner.getState();
+    store.removeTaskComment(taskId, c.id);
+    useUI.getState().showUndo("Commentaire supprimé", () => usePlanner.getState().restoreTaskComment(taskId, c));
+  };
+
+  return (
+    <div>
+      {comments.length > 0 && (
+        <ul className="mb-2 space-y-1.5">
+          {comments.map((c) => (
+            <li key={c.id} className="group flex items-start gap-1">
+              <div className="min-w-0 flex-1 rounded-lg bg-subtle px-3 py-2">
+                <p className="text-[13px] leading-relaxed break-words whitespace-pre-line">{c.text}</p>
+                <p className="mt-0.5 text-[11px] text-faint">{commentDate(c.createdAt, today)}</p>
+              </div>
+              <IconButton
+                label="Supprimer le commentaire"
+                onClick={() => remove(c)}
+                className="size-7 shrink-0 hover:!text-now sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+              >
+                <Trash2 className="size-3.5" />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex items-end gap-2">
+        <textarea
+          value={draft}
+          onChange={(e) => onDraft(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter adds, Shift+Enter goes to the line, Ctrl+Enter saves the whole task.
+            if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              onAdd();
+            }
+          }}
+          placeholder="Ajouter un commentaire… (optionnel)"
+          rows={1}
+          className="input max-h-32 min-h-8 flex-1 resize-none py-1.5 leading-snug [field-sizing:content]"
+        />
+        <button
+          type="button"
+          onClick={onAdd}
+          disabled={!draft.trim()}
+          className="h-8 shrink-0 rounded-lg border border-line px-3 text-[13px] font-medium text-muted transition hover:border-faint hover:text-fg disabled:pointer-events-none disabled:opacity-40"
+        >
+          Ajouter
+        </button>
+      </div>
+    </div>
   );
 }
 

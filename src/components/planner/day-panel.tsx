@@ -14,6 +14,10 @@ export function DayPanel({ today, selectedDate }: { today: DateKey; selectedDate
   const note = usePlanner((s) => s.dayNotes[selectedDate] ?? "");
   const setDayNote = usePlanner((s) => s.setDayNote);
   const toggleDone = usePlanner((s) => s.toggleDone);
+  const tasks = usePlanner((s) => s.tasks);
+  const projects = usePlanner((s) => s.projects);
+  const taskById = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+  const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
 
   const events = useMemo(
     () =>
@@ -58,39 +62,54 @@ export function DayPanel({ today, selectedDate }: { today: DateKey; selectedDate
           </p>
         ) : (
           <ul className="mt-3 space-y-0.5">
-            {events.map((e) => (
-              <li key={e.id} data-color={e.color} className="group flex items-center gap-2.5 rounded-lg px-1.5 py-1 hover:bg-subtle">
-                <button
-                  type="button"
-                  aria-label={e.done ? "Marquer comme à faire" : "Marquer comme terminé"}
-                  onClick={() => toggleDone(e.id)}
-                  className={clsx(
-                    "flex size-4 shrink-0 items-center justify-center rounded-[5px] border transition",
-                    e.done ? "ev-dot border-transparent text-white" : "border-faint hover:border-[var(--ev)]",
-                  )}
-                >
-                  {e.done && <Check className="size-3" strokeWidth={3} />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => useUI.getState().openEvent(e.id)}
-                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                >
-                  <span className="w-10 shrink-0 font-mono text-[11px] text-faint tabular-nums">
-                    {formatClock(e.start)}
-                  </span>
-                  <span className="ev-dot size-1.5 shrink-0 rounded-full" />
-                  <span
+            {events.map((e) => {
+              const task = e.taskId ? taskById.get(e.taskId) : undefined;
+              const project = task?.projectId ? projectById.get(task.projectId) : undefined;
+              const description = task ? e.notes || task.notes : undefined;
+              return (
+                <li key={e.id} data-color={e.color} className="group flex items-start gap-2.5 rounded-lg px-1.5 py-1 hover:bg-subtle">
+                  <button
+                    type="button"
+                    aria-label={e.done ? "Marquer comme à faire" : "Marquer comme terminé"}
+                    onClick={() => toggleDone(e.id)}
                     className={clsx(
-                      "truncate text-[13px]",
-                      e.done ? "text-faint line-through" : "text-fg",
+                      "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[5px] border transition",
+                      e.done ? "ev-dot border-transparent text-white" : "border-faint hover:border-[var(--ev)]",
                     )}
                   >
-                    {e.title}
-                  </span>
-                </button>
-              </li>
-            ))}
+                    {e.done && <Check className="size-3" strokeWidth={3} />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => useUI.getState().openEvent(e.id)}
+                    className="flex min-w-0 flex-1 items-start gap-2 text-left"
+                  >
+                    <span className="mt-px w-10 shrink-0 font-mono text-[11px] leading-5 text-faint tabular-nums">
+                      {formatClock(e.start)}
+                    </span>
+                    <span className="ev-dot mt-[7px] size-1.5 shrink-0 rounded-full" />
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={clsx(
+                          "block truncate text-[13px] leading-5",
+                          e.done ? "text-faint line-through" : "text-fg",
+                        )}
+                      >
+                        {e.title}
+                      </span>
+                      {task && (
+                        <span className="block truncate text-[11.5px] text-faint">{project?.title ?? "À faire"}</span>
+                      )}
+                      {description && (
+                        <span className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug whitespace-pre-line text-muted">
+                          {description}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
